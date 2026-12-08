@@ -2,6 +2,8 @@
 
 App web instalable (PWA) para seguir el plan de entrenamiento en casa de 8 semanas. Funciona sin internet una vez cargada y guarda todo en el propio dispositivo.
 
+**En vivo:** <https://noemifagerstromlinck.github.io/pulso-entrenamiento/>
+
 > Basada en `plan_entrenamiento_casa.md`. Es una guía general de ejercicio, no una evaluación médica. Si algo duele, detente.
 
 ---
@@ -25,9 +27,13 @@ Las semanas 1 y 2 usan **2 series por ejercicio** automáticamente; desde la sem
 
 ## Usarla en el celular
 
-### 1. Ábrela desde una URL
+### 1. Ábrela desde el celular
 
-Para instalarla como app necesitas abrirla desde un hosting con HTTPS (GitHub Pages, Netlify, Vercel o cualquier servidor estático). En local puedes probarla en el computador con:
+Abre esta URL en el navegador del teléfono:
+
+**<https://noemifagerstromlinck.github.io/pulso-entrenamiento/>**
+
+También puedes probarla en el computador con:
 
 ```powershell
 cd mi-entrenamiento
