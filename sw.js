@@ -1,5 +1,5 @@
 /* Pulso — service worker: app offline */
-const CACHE = 'pulso-v8';
+const CACHE = 'pulso-v9';
 const ASSETS = [
   './',
   './index.html',

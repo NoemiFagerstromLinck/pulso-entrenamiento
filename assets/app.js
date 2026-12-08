@@ -714,7 +714,7 @@
       '<p class="ex-note">' + esc(ex.note) + '</p>' +
       (ex.demoNote ? '<div class="note-tip">' + I.info + '<span>' + esc(ex.demoNote) + '</span></div>' : '') +
       '<div class="ex-tags" style="margin-top:12px">' + (ex.tags || []).map((t) => '<span class="tag">' + esc(t) + '</span>').join('') + '</div>' +
-      '<p class="about-note" style="margin-top:12px">La demo es una referencia: adapta el rango y la carga a tu comodidad.</p>' +
+      '<p class="about-note" style="margin-top:12px">La demo es una referencia: adapta el equipo, el rango y la carga a tu comodidad.</p>' +
       '<div class="form-actions"><button class="btn btn-berry btn-block" type="button" data-action="close-sheet">Entendido</button></div>');
   }
 
