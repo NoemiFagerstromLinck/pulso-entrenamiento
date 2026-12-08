@@ -1,0 +1,133 @@
+BEGIN:VCALENDAR
+VERSION:2.0
+PRODID:-//Pulso//Entrenamiento en casa//ES
+CALSCALE:GREGORIAN
+METHOD:PUBLISH
+X-WR-CALNAME:Pulso — Mi entrenamiento
+X-WR-TIMEZONE:America/Santiago
+BEGIN:VEVENT
+UID:pulso-fuerzaA-20261207T000000@pulso.local
+DTSTAMP:20261206T062812Z
+DTSTART:20261207T183000
+DTEND:20261207T192500
+SUMMARY:Pulso · Fuerza A
+DESCRIPTION:Glúteos\, cadena posterior\, espalda y brazos.\n\nPuente de g
+ lúteos en el suelo · 3 × 12–15 · 90 s descanso\nPeso muerto rumano · 3 ×
+  10–12 · 120 s descanso\nRemo con banda · 3 × 12–15 · 75 s descanso\nCur
+ l de bíceps con banda · 2 × 10–12 · 60 s descanso\nExtensión de tríceps 
+ con banda · 2 × 10–12 · 60 s descanso\n\nSemanas 1–2: 2 series por ejerc
+ icio.\nAbre Pulso para registrar la sesión.
+LOCATION:Casa
+RRULE:FREQ=WEEKLY;COUNT=8
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+BEGIN:VALARM
+TRIGGER:-PT30M
+ACTION:DISPLAY
+DESCRIPTION:Hoy toca Fuerza A · Pulso
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:pulso-cardioCore-20261208T000000@pulso.local
+DTSTAMP:20261206T062812Z
+DTSTART:20261208T183000
+DTEND:20261208T190000
+SUMMARY:Pulso · Cardio + core
+DESCRIPTION:Stepper suave y estabilidad abdominal.\n\nMini stepper · 1 × 
+ 10–15\nDead bug · 2 × 8–10 · 45 s descanso\nBird dog · 2 × 8 · 45 s desc
+ anso\nPlancha (rodillas si hace falta) · 2 × 15–20 · 45 s descanso\n\nSe
+ manas 1–2: 2 series por ejercicio.\nAbre Pulso para registrar la sesión.
+LOCATION:Casa
+RRULE:FREQ=WEEKLY;COUNT=8
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+BEGIN:VALARM
+TRIGGER:-PT30M
+ACTION:DISPLAY
+DESCRIPTION:Hoy toca Cardio + core · Pulso
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:pulso-fuerzaB-20261209T000000@pulso.local
+DTSTAMP:20261206T062812Z
+DTSTART:20261209T183000
+DTEND:20261209T192500
+SUMMARY:Pulso · Fuerza B
+DESCRIPTION:Piernas\, glúteos\, muslos y hombros.\n\nSentadilla sin peso 
+ o con carga liviana · 3 × 8–12 · 105 s descanso\nZancada hacia atrás asi
+ stida · 2 × 8–10 · 90 s descanso\nAducción de cadera acostada de lado · 
+ 2 × 12–15 · 60 s descanso\nCaminata lateral con banda · 2 × 8–12 · 60 s 
+ descanso\nElevación lateral de hombros · 2 × 10–12 · 60 s descanso\n\nSe
+ manas 1–2: 2 series por ejercicio.\nAbre Pulso para registrar la sesión.
+LOCATION:Casa
+RRULE:FREQ=WEEKLY;COUNT=8
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+BEGIN:VALARM
+TRIGGER:-PT30M
+ACTION:DISPLAY
+DESCRIPTION:Hoy toca Fuerza B · Pulso
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:pulso-recuperacion-20261210T000000@pulso.local
+DTSTAMP:20261206T062812Z
+DTSTART:20261210T183000
+DTEND:20261210T190000
+SUMMARY:Pulso · Recuperación activa
+DESCRIPTION:Caminata suave y movilidad.\n\nCaminata cómoda · 1 × 15–25\nM
+ ovilidad suave · 1 × 5–8\n\nSemanas 1–2: 2 series por ejercicio.\nAbre P
+ ulso para registrar la sesión.
+LOCATION:Casa
+RRULE:FREQ=WEEKLY;COUNT=8
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+BEGIN:VALARM
+TRIGGER:-PT30M
+ACTION:DISPLAY
+DESCRIPTION:Hoy toca Recuperación activa · Pulso
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:pulso-fuerzaC-20261211T000000@pulso.local
+DTSTAMP:20261206T062812Z
+DTSTART:20261211T183000
+DTEND:20261211T192500
+SUMMARY:Pulso · Fuerza C
+DESCRIPTION:Espalda\, brazos\, glúteos y core.\n\nRemo con barra liviana 
+ o banda · 3 × 10–12 · 90 s descanso\nAperturas con banda (pull-apart) · 
+ 2 × 12–15 · 60 s descanso\nPuente de glúteos en el suelo · 3 × 12–15 · 9
+ 0 s descanso\nCurl de bíceps con banda · 2 × 10–12 · 60 s descanso\nPata
+ da de tríceps sin peso o con banda · 2 × 10–12 · 60 s descanso\nPlancha 
+ lateral con rodillas apoyadas · 2 × 15–20 · 60 s descanso\n\nSemanas 1–2
+ : 2 series por ejercicio.\nAbre Pulso para registrar la sesión.
+LOCATION:Casa
+RRULE:FREQ=WEEKLY;COUNT=8
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+BEGIN:VALARM
+TRIGGER:-PT30M
+ACTION:DISPLAY
+DESCRIPTION:Hoy toca Fuerza C · Pulso
+END:VALARM
+END:VEVENT
+BEGIN:VEVENT
+UID:pulso-cardioOpcional-20261212T000000@pulso.local
+DTSTAMP:20261206T062812Z
+DTSTART:20261212T183000
+DTEND:20261212T185000
+SUMMARY:Pulso · Cardio suave (opcional)
+DESCRIPTION:Stepper o caminata a ritmo cómodo.\n\nStepper o caminata · 1 
+ × 10–20\n\nSemanas 1–2: 2 series por ejercicio.\nAbre Pulso para registr
+ ar la sesión.
+LOCATION:Casa
+RRULE:FREQ=WEEKLY;COUNT=8
+STATUS:CONFIRMED
+TRANSP:OPAQUE
+BEGIN:VALARM
+TRIGGER:-PT30M
+ACTION:DISPLAY
+DESCRIPTION:Hoy toca Cardio suave · Pulso
+END:VALARM
+END:VEVENT
+END:VCALENDAR
