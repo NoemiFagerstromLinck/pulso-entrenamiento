@@ -10,8 +10,9 @@ App web instalable (PWA) con **Momo**, una chinchilla que te acompaña: plan de 
 
 ## Qué incluye
 
-- **Momo**, la mascota: te recibe, celebra, se duerme cuando toca descansar y te acompaña en las pausas.
+- **Momo**, la mascota: te saluda por tu nombre, celebra contigo, se duerme cuando toca descansar y te acompaña en las pausas.
 - **Bienestar**: hidratación con meta diaria, respiración guiada, pausas de un minuto, check-in de ánimo y diario.
+- **Detalles cute**: confeti cuando cumples una meta, saludo personalizado y avisos dulces de Momo mientras la app está abierta.
 - **Plan personalizado**: cuestionario de 12 pasos (objetivo, experiencia, días, tiempo, equipo, prioridades, molestias y cardio) que arma la rutina y la progresión.
 - **Calendario semanal** con las sesiones de fuerza, cardio, recuperación y descanso.
 - **Acceso a la rutina de ayer** en la portada, pensado para quienes entrenan después de medianoche (a las 00:xx se marca con la hora).
@@ -63,7 +64,7 @@ La pestaña **Bienestar** está pensada para los días en que el cuerpo pide otr
 - **Pausa de 1 minuto**: un micro-descanso para soltar los hombros, mirar lejos y respirar.
 - **Check-in de ánimo**: cinco caritas, historial de la semana y un mensaje de Momo. No hay respuestas incorrectas.
 - **Diario**: las notas siguen ahí, ahora dentro del espacio de bienestar.
-- **Recordatorios suaves**: la app no manda push; te recuerda con la tarjeta de Momo cuando la abres. Para avisos constantes, el calendario de entrenamiento sigue siendo la vía.
+- **Recordatorios suaves**: si activas los avisos, Momo te recuerda entrenar, beber agua o hacer un check-in mientras la app está abierta. Para avisos con la app cerrada, el calendario de entrenamiento sigue siendo la vía.
 
 > Momo es un acompañamiento amable, **no terapia ni un servicio de salud mental**. Si estás pasando por un momento difícil, habla con alguien de confianza o con un profesional. Si necesitas ayuda urgente, contacta a tu servicio de emergencia local.
 

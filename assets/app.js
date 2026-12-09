@@ -81,7 +81,7 @@
       wellness: { water: {}, breathing: {}, breaks: {}, moods: {} },
       planArchive: [],
       customPlan: null,
-      flags: { introDismissed: false, lastNotified: '', nudgeDismissed: false }
+      flags: { introDismissed: false, lastNotified: '', nudgeDismissed: false, lastWellnessNudge: '' }
     };
   }
 
@@ -125,10 +125,33 @@
 
   let toastTimer = null;
   function toast(msg) {
-    toastEl.textContent = msg;
+    toastEl.innerHTML = '<span class="toast-momo" aria-hidden="true">' + momoSvg('happy', 'momo-tiny') + '</span><span class="toast-msg">' + esc(msg) + '</span>';
+    toastEl.classList.remove('show');
+    void toastEl.offsetWidth;
     toastEl.classList.add('show');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2600);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2800);
+  }
+
+  function celebrate() {
+    try {
+      if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const wrap = document.createElement('div');
+      wrap.className = 'confetti';
+      const bits = ['💜', '💗', '♡', '✦', '✧', '💫'];
+      const colors = ['#F49AC1', '#8B7CF6', '#BDEBD5', '#FFC94D', '#8ED8F8'];
+      for (let i = 0; i < 22; i++) {
+        const s = document.createElement('span');
+        s.textContent = bits[i % bits.length];
+        s.style.left = (4 + Math.random() * 92) + '%';
+        s.style.animationDelay = (Math.random() * 0.25) + 's';
+        s.style.fontSize = (10 + Math.random() * 12) + 'px';
+        s.style.color = colors[i % colors.length];
+        wrap.appendChild(s);
+      }
+      document.body.appendChild(wrap);
+      setTimeout(() => wrap.remove(), 2000);
+    } catch (e) {}
   }
 
   /* ---------------- plan y fechas ---------------- */
@@ -603,6 +626,7 @@
     const circ = 2 * Math.PI * 36;
     const offset = circ * (1 - pct / 100);
 
+    const userGreet = store.settings.name ? '¡Hola, ' + esc(store.settings.name) + '! · ' : '';
     let mainCard;
     if (rest) {
       const nxt = nextTraining(today);
@@ -611,8 +635,8 @@
           '<a href="#/sesion/' + nxt.session.id + '/' + iso(nxt.date) + '">Ver sesión ' + I.arrow + '</a></div>'
         : '';
       mainCard = '<section class="main-card is-rest">' +
-        '<span class="main-momo" aria-hidden="true">' + momoSvg('sleepy', 'momo-main') + '</span>' +
-        '<div class="card-kicker">Hoy · ' + esc(fmtLong(today)) + '</div>' +
+        '<span class="main-momo" aria-hidden="true">' + momoSvg('sleepy', 'momo-main momo-greet') + '</span>' +
+        '<div class="card-kicker">' + userGreet + 'Hoy · ' + esc(fmtLong(today)) + '</div>' +
         '<h1 class="hero-title">Descanso</h1>' +
         '<p class="card-sub">La recuperación también es parte del progreso. No hay nada que compensar.</p>' +
         (nxtLink ? '<div class="card-divider"></div>' + nxtLink : '') +
@@ -624,8 +648,8 @@
         ? '<span class="chip">' + I.check + 'Completada</span>'
         : (week <= 2 ? '<span class="chip">2 series esta etapa</span>' : '');
       mainCard = '<section class="main-card' + (isOptional ? ' is-optional' : '') + '">' +
-        '<span class="main-momo" aria-hidden="true">' + momoSvg(completed ? 'cheer' : 'happy', 'momo-main') + '</span>' +
-        '<div class="card-kicker"><span class="live-dot"></span>' + (completed ? 'Sesión completada' : 'Hoy · ' + esc(fmtLong(today))) + '</div>' +
+        '<span class="main-momo" aria-hidden="true">' + momoSvg(completed ? 'cheer' : 'happy', 'momo-main momo-greet') + '</span>' +
+        '<div class="card-kicker"><span class="live-dot"></span>' + userGreet + (completed ? 'Sesión completada' : 'Hoy · ' + esc(fmtLong(today))) + '</div>' +
         '<h1 class="hero-title">' + esc(s.name) + '</h1>' +
         '<p class="card-sub">' + esc(s.subtitle) + '</p>' +
         '<div class="card-meta">' +
@@ -643,7 +667,7 @@
 
     let nudge = '';
     if (!store.settings.notifications && !store.flags.nudgeDismissed) {
-      nudge = '<div class="banner"><span class="banner-emoji">🔔</span><div><strong>Que no se te olvide</strong>Agrega la rutina a tu calendario y el celular te avisa solo.</div>' +
+      nudge = '<div class="banner"><span class="banner-emoji">🔔</span><div><strong>Momo quiere avisarte</strong>Agrega la rutina a tu calendario y el celular te avisa solito.</div>' +
         '<button data-action="open-reminders" type="button">Ver</button></div>';
     }
 
@@ -668,9 +692,8 @@
         logRow(last) + '</div>'
       : '';
 
-    const hello = store.settings.name ? 'Hola, ' + esc(store.settings.name) + ' · ' : '';
     app.innerHTML = topbar() +
-      '<p class="date-line">' + hello + esc(fmtLong(today)) + '</p>' +
+      '<p class="date-line">' + esc(fmtLong(today)) + '</p>' +
       weekStrip() +
       mainCard +
       previousSessionRow(today) +
@@ -1568,6 +1591,10 @@
     if (store.settings.vibrate && navigator.vibrate) {
       try { navigator.vibrate([80, 60, 140]); } catch (e) {}
     }
+    celebrate();
+    toast(breathState.mode === 'pause'
+      ? 'Pausa completada. Momo está zen.'
+      : breathState.minutes + ' min de calma. Momo está zen.');
     renderBreathing();
   }
 
@@ -1687,7 +1714,7 @@
 
       '<div class="settings-group" id="reminders"><h2>Recordatorios</h2><div class="settings-card">' +
       '<button class="settings-row" type="button" data-action="export-ics"><span class="sr-icon">' + I.calendar + '</span><span class="sr-main"><strong>Añadir rutina al calendario</strong><small>La forma más constante: ' + calendarEventCount(plan) + ' eventos semanales durante ' + plan.weeks + ' semanas, con aviso 30 min antes.</small></span><span class="sr-value">.ics</span></button>' +
-      '<button class="settings-row" type="button" data-action="enable-notifications"><span class="sr-icon">' + I.bell + '</span><span class="sr-main"><strong>Avisos con la app abierta</strong><small>Funciona mientras Pulso esté en pantalla. Para avisos constantes, usa el calendario.</small></span><span class="sr-value">' + esc(notifState) + '</span></button>' +
+      '<button class="settings-row" type="button" data-action="enable-notifications"><span class="sr-icon">' + I.bell + '</span><span class="sr-main"><strong>Avisos de Momo</strong><small>Momo te avisa mientras Pulso esté abierta. Para avisos siempre, usa el calendario.</small></span><span class="sr-value">' + esc(notifState) + '</span></button>' +
       (installed
         ? '<div class="settings-row"><span class="sr-icon">' + I.check + '</span><span class="sr-main"><strong>Pulso instalada</strong><small>Ya se abre como una app en este dispositivo y funciona sin internet.</small></span><span class="sr-value">Activa</span></div>'
         : canInstall
@@ -1927,7 +1954,9 @@
     const d = onboardingDraft;
     if (step.key === 'welcome') {
       return '<div class="onboard-momo">' + momoSvg('cheer', 'momo-onboard') +
-        '<div class="momo-bubble"><strong>Momo dice</strong><span>Vamos a armar algo que puedas sostener. Sin culpa y a tu ritmo.</span></div></div>' +
+        '<div class="momo-bubble"><strong>Momo dice</strong><span id="ob-momo-line">' +
+        (d.name ? '¡Hola, ' + esc(d.name.trim()) + '! Soy Momo. Qué lindo tenerte aquí.' : 'Vamos a armar algo que puedas sostener. Sin culpa y a tu ritmo.') +
+        '</span></div></div>' +
         '<div class="field-row"><label for="ob-name">Tu nombre (opcional)</label><input class="input onboard-name" id="ob-name" type="text" data-ob="name" value="' + esc(d.name) + '" placeholder="Para saludarte" autocomplete="given-name"></div>' +
         '<p class="onboard-note">Son 12 pasos cortos, unos 2 minutos. Puedes cambiar todo después desde Plan.</p>' +
         '<div style="margin-top:16px"><button class="text-link" type="button" data-action="ob-skip">' + (store.customPlan ? 'Salir sin cambiar' : 'Prefiero seguir con el plan original') + '</button></div>';
@@ -2099,7 +2128,11 @@
     saveStore();
     clearOnboardingDraft();
     go('#/hoy');
-    toast('Plan personalizado listo. Tu semana 1 empieza el ' + fmtShort(parseISO(store.settings.startDate)) + '.');
+    celebrate();
+    const startTxt = fmtShort(parseISO(store.settings.startDate));
+    toast(store.settings.name
+      ? '¡Hola, ' + store.settings.name + '! Soy Momo. Tu plan empieza el ' + startTxt + '.'
+      : 'Plan personalizado listo. Tu semana 1 empieza el ' + startTxt + '.');
   }
 
   function askPlanOriginal() {
@@ -2540,8 +2573,8 @@
     store.settings.notifications = perm === 'granted';
     saveStore();
     if (perm === 'granted') {
-      toast('Avisos activados mientras la app esté abierta.');
-      notify('Pulso', 'Listo. Te avisaré cuando toque entrenar y la app esté abierta.');
+      toast('Avisos activados. Momo te avisará bajito.');
+      notify('¡Hola! Soy Momo 🐭', 'Te avisaré cuando toque entrenar o cuando valga la pena un vasito de agua. Solo con la app abierta.');
     } else {
       toast('No se activaron los avisos. Puedes usar el calendario.');
     }
@@ -2549,7 +2582,11 @@
   }
 
   function notify(title, body) {
-    const opts = { body: body, tag: 'pulso', renotify: true, icon: 'icons/icon-192.png', badge: 'icons/icon-192.png' };
+    const opts = {
+      body: body, tag: 'pulso', renotify: true,
+      icon: 'icons/icon-192.png', badge: 'icons/icon-192.png',
+      vibrate: [60, 40, 90]
+    };
     if ('serviceWorker' in navigator) {
       navigator.serviceWorker.ready
         .then((reg) => { if (reg.showNotification) reg.showNotification(title, opts); else throw new Error('no sw'); })
@@ -2573,7 +2610,34 @@
     if (store.flags.lastNotified === iso(date)) return;
     store.flags.lastNotified = iso(date);
     saveStore();
-    notify('Hoy toca ' + sess.name, sess.focus + '. Abre Pulso cuando estés lista.');
+    notify('Hoy toca ' + sess.name + ' 🐭', sess.focus + '. Momo te espera cuando puedas.');
+  }
+
+  function checkWellnessNudge() {
+    const s = store.settings;
+    if (!s.notifications || !('Notification' in window) || Notification.permission !== 'granted') return;
+    const now = new Date();
+    const mins = now.getHours() * 60 + now.getMinutes();
+    if (mins < 15 * 60 || mins > 21 * 60) return;
+    const key = iso(now);
+    if (store.flags.lastWellnessNudge === key) return;
+    const water = waterToday();
+    const goal = waterGoal();
+    const mood = moodToday();
+    let title = '';
+    let body = '';
+    if (water < goal * 0.5) {
+      title = 'Momo tiene sed 🐭💧';
+      body = 'Llevas ' + fmtNum(water) + ' ml. Un vasito de agua y seguimos.';
+    } else if (!mood) {
+      title = '¿Cómo estás hoy? 💜';
+      body = 'Momo quiere saber cómo te sientes. Un check-in de 5 segundos.';
+    } else {
+      return;
+    }
+    store.flags.lastWellnessNudge = key;
+    saveStore();
+    notify(title, body);
   }
 
   /* ---------------- acciones ---------------- */
@@ -2680,13 +2744,21 @@
 
       case 'water-add': {
         const ml = Number(d.ml) || 0;
+        const before = waterToday();
+        const goal = waterGoal();
         addWater(ml);
+        const after = waterToday();
         const onWell = location.hash.indexOf('#/bienestar') === 0 && location.hash.indexOf('#/bienestar/respirar') !== 0;
         const y = window.scrollY;
         if (onWell) renderBienestar();
         else renderHome();
         window.scrollTo(0, y);
-        toast(ml > 0 ? '+250 ml. Momo está contento.' : 'Ajustado.');
+        if (ml > 0 && before < goal && after >= goal) {
+          celebrate();
+          toast('¡Meta de agua cumplida! Momo está hidratada y feliz.');
+        } else {
+          toast(ml > 0 ? '+250 ml. Momo está contento.' : 'Ajustado.');
+        }
         break;
       }
 
@@ -2824,7 +2896,10 @@
         log.completedAt = new Date().toISOString();
         saveStore();
         closeSheet();
-        toast('Sesión guardada. Bien hecho.');
+        celebrate();
+        toast(store.settings.name
+          ? '¡Sesión guardada, ' + store.settings.name + '! Momo está orgullosa de ti.'
+          : 'Sesión guardada. Momo está orgullosa de ti.');
         const wasToday = isSameDay(parseISO(current.date), new Date());
         if (wasToday) go('#/hoy');
         else renderSession(current.id, current.date);
@@ -3018,6 +3093,22 @@
     if (inp.matches('[data-ob]')) {
       ensureOnboardingDraft();
       onboardingDraft[inp.dataset.ob] = inp.value;
+      if (inp.dataset.ob === 'name') {
+        const line = document.getElementById('ob-momo-line');
+        const mood = document.querySelector('.onboard-momo .momo');
+        const nm = inp.value.trim();
+        if (line) {
+          line.textContent = nm
+            ? '¡Hola, ' + nm + '! Soy Momo. Qué lindo tenerte aquí.'
+            : 'Vamos a armar algo que puedas sostener. Sin culpa y a tu ritmo.';
+        }
+        if (mood && nm && mood.dataset.greeted !== '1') {
+          mood.dataset.greeted = '1';
+          mood.classList.remove('momo-pop');
+          void mood.offsetWidth;
+          mood.classList.add('momo-pop');
+        }
+      }
       saveOnboardingDraft();
       return;
     }
@@ -3086,6 +3177,10 @@
       }
       saveStore();
       if (key === 'reminderTime') toast('Recordatorio configurado a las ' + inp.value + '.');
+      else if (key === 'name') {
+        const nm = String(store.settings.name || '').trim();
+        toast(nm ? '¡Hola, ' + nm + '! Soy Momo. Qué lindo saludarte.' : 'Listo, sin nombre. Momo igual te reconoce.');
+      }
       return;
     }
 
@@ -3211,7 +3306,8 @@
 
   route();
   setTimeout(checkReminders, 2500);
-  setInterval(checkReminders, 60000);
+  setTimeout(checkWellnessNudge, 6000);
+  setInterval(() => { checkReminders(); checkWellnessNudge(); }, 60000);
 
   // expuesto para el generador de calendario en Node
   window.__pulso = { buildICS: buildICS };

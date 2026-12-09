@@ -43,7 +43,7 @@
   --surface-2: #FBF5FF;
   --ink: #4B3F5E;
   --ink-soft: #6C6080;
-  --muted: #7A6C8C;
+  --muted: #6F617F;
   --line: #EEE3F4;
   --line-strong: #DDCEEA;
 
@@ -1587,8 +1587,11 @@ button.settings-row:hover { background: var(--surface-2); }
   transform: translate(-50%, -16px);
   z-index: 120;
   max-width: min(400px, calc(100% - 32px));
-  padding: 11px 16px;
-  border-radius: 999px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 9px 15px 9px 9px;
+  border-radius: 20px;
   background: var(--ink);
   color: var(--paper);
   font-size: 12.5px;
@@ -1597,9 +1600,47 @@ button.settings-row:hover { background: var(--surface-2); }
   opacity: 0;
   pointer-events: none;
   transition: opacity .25s var(--ease), transform .25s var(--ease);
-  text-align: center;
+  text-align: left;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+.toast-momo {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: rgba(255,255,255,.14);
+}
+.toast-momo .momo { width: 28px; height: 28px; animation: none; }
+.toast-msg { line-height: 1.35; }
+.toast.show .toast-momo { animation: toastMomo .55s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes toastMomo {
+  0% { transform: scale(.5) rotate(-12deg); }
+  70% { transform: scale(1.12) rotate(4deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
+/* ---------- Confeti de Momo ---------- */
+
+.confetti {
+  position: fixed;
+  inset: 0;
+  z-index: 130;
+  pointer-events: none;
+  overflow: hidden;
+}
+.confetti span {
+  position: absolute;
+  top: -24px;
+  line-height: 1;
+  animation: confettiFall 1.9s cubic-bezier(.25,.6,.35,1) forwards;
+}
+@keyframes confettiFall {
+  0% { opacity: 0; transform: translateY(-10px) rotate(0deg) scale(.7); }
+  12% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(105vh) rotate(420deg) scale(1); }
+}
 
 /* ---------- Varios ---------- */
 
@@ -2450,6 +2491,32 @@ body.in-session .timer-pill { bottom: 82px; }
 @keyframes momoBob { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
 @keyframes momoBlink { 0%,92%,100% { transform: scaleY(1); } 96% { transform: scaleY(.08); } }
 
+.momo.momo-greet { animation: momoGreet 1s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes momoGreet {
+  0% { opacity: 0; transform: translateY(10px) scale(.72) rotate(-6deg); }
+  55% { opacity: 1; transform: translateY(-3px) scale(1.06) rotate(3deg); }
+  100% { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+}
+.momo.momo-pop { animation: momoPop .5s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes momoPop {
+  0% { transform: scale(.9) rotate(-4deg); }
+  55% { transform: scale(1.08) rotate(3deg); }
+  100% { transform: scale(1) rotate(0deg); }
+}
+
+.hydro-drop.is-on { animation: dropPop .45s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes dropPop {
+  0% { transform: scale(.7); }
+  60% { transform: scale(1.16) translateY(-1px); }
+  100% { transform: scale(1); }
+}
+.mood-check button.is-on span { animation: moodPop .45s cubic-bezier(.34,1.56,.64,1) both; }
+@keyframes moodPop {
+  0% { transform: scale(.7) rotate(-8deg); }
+  60% { transform: scale(1.16) rotate(5deg); }
+  100% { transform: scale(1) rotate(0); }
+}
+
 .momo-tiny { width: 26px; height: 26px; }
 .momo-empty { width: 64px; height: 64px; margin: 0 auto 4px; }
 .momo-main { width: 104px; height: 104px; }
@@ -2514,7 +2581,7 @@ body.in-session .timer-pill { bottom: 82px; }
   border-radius: 999px;
   padding: 5px 10px;
   background: var(--sky);
-  color: var(--sky-ink);
+  color: #2F5F7D;
   font-size: 10px;
   font-weight: 800;
   cursor: pointer;
