@@ -1,12 +1,15 @@
 /* Pulso — service worker: app offline */
-const CACHE = 'pulso-v10';
+const CACHE = 'pulso-v14';
 const ASSETS = [
   './',
   './index.html',
+  './privacidad.html',
   './manifest.webmanifest',
   './assets/styles.css',
   './assets/app.js',
   './assets/data.js',
+  './assets/library.js',
+  './assets/planner.js',
   './assets/fonts/clash-500.woff2',
   './assets/fonts/clash-600.woff2',
   './assets/fonts/satoshi-400.woff2',
@@ -38,6 +41,10 @@ ASSETS.push(
   './assets/img/exercises/dead-bug-1.jpg',
   './assets/img/exercises/elevacion-lateral-0.jpg',
   './assets/img/exercises/elevacion-lateral-1.jpg',
+  './assets/img/exercises/flexiones-0.jpg',
+  './assets/img/exercises/flexiones-1.jpg',
+  './assets/img/exercises/flexiones-inclinadas-0.jpg',
+  './assets/img/exercises/flexiones-inclinadas-1.jpg',
   './assets/img/exercises/movilidad-0.jpg',
   './assets/img/exercises/movilidad-1.jpg',
   './assets/img/exercises/patada-triceps-0.jpg',
@@ -62,6 +69,8 @@ ASSETS.push(
   './assets/img/exercises/sentadilla-1.jpg',
   './assets/img/exercises/stepper-0.jpg',
   './assets/img/exercises/stepper-1.jpg',
+  './assets/img/exercises/superman-0.jpg',
+  './assets/img/exercises/superman-1.jpg',
   './assets/img/exercises/triceps-banda-0.jpg',
   './assets/img/exercises/triceps-banda-1.jpg',
   './assets/img/exercises/zancada-atras-0.jpg',
@@ -95,11 +104,17 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(req)
         .then((res) => {
-          const copy = res.clone();
-          caches.open(CACHE).then((cache) => cache.put('./index.html', copy));
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(CACHE).then((cache) => cache.put(req, copy));
+          }
           return res;
         })
-        .catch(() => caches.match('./index.html').then((r) => r || caches.match('./')))
+        .catch(() =>
+          caches.match(req)
+            .then((r) => r || caches.match('./index.html'))
+            .then((r) => r || caches.match('./'))
+        )
     );
     return;
   }

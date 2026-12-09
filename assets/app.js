@@ -71,11 +71,14 @@
         reminderTime: '18:30',
         sound: true,
         vibrate: true,
-        notifications: false
+        notifications: false,
+        onboarded: false
       },
       logs: {},
       measures: [],
       journal: [],
+      planArchive: [],
+      customPlan: null,
       flags: { introDismissed: false, lastNotified: '', nudgeDismissed: false }
     };
   }
@@ -95,6 +98,9 @@
     store.logs = store.logs || {};
     store.measures = Array.isArray(store.measures) ? store.measures : [];
     store.journal = Array.isArray(store.journal) ? store.journal : [];
+    store.planArchive = Array.isArray(store.planArchive) ? store.planArchive : [];
+    store.customPlan = store.customPlan || null;
+    if (typeof store.settings.onboarded !== 'boolean') store.settings.onboarded = false;
   }
 
   let saveFailed = false;
@@ -120,10 +126,27 @@
 
   /* ---------------- plan y fechas ---------------- */
 
+  function activePlan() {
+    return (store.customPlan && store.customPlan.sessions) ? store.customPlan : PLAN;
+  }
+
+  function sessionById(id) {
+    const current = activePlan();
+    if (current.sessions && current.sessions[id]) return current.sessions[id];
+    if (PLAN.sessions[id]) return PLAN.sessions[id];
+    const archive = store.planArchive || [];
+    for (let i = 0; i < archive.length; i++) {
+      if (archive[i].sessions && archive[i].sessions[id]) return archive[i].sessions[id];
+    }
+    return null;
+  }
+
   const sessionFor = (date) => {
+    const plan = activePlan();
     const dow = date.getDay();
-    const row = PLAN.schedule.find((x) => x.dow === dow);
-    return PLAN.sessions[row ? row.sessionId : 'descanso'];
+    const row = (plan.schedule || []).find((x) => x.dow === dow);
+    const id = row ? row.sessionId : 'descanso';
+    return (plan.sessions && plan.sessions[id]) || PLAN.sessions.descanso;
   };
 
   function weekFor(date) {
@@ -134,7 +157,7 @@
 
   function stageLabel(week) {
     if (week <= 0) return 'Previa';
-    if (week > PLAN.weeks) return 'Etapa 2';
+    if (week > activePlan().weeks) return 'Etapa 2';
     return 'Semana ' + week;
   }
 
@@ -297,10 +320,16 @@
   }
 
   function findExercise(exId) {
-    for (const sid of Object.keys(PLAN.sessions)) {
-      const s = PLAN.sessions[sid];
-      const ex = s.exercises.find((x) => x.id === exId);
-      if (ex) return { ex: ex, session: s };
+    const plans = [activePlan()].concat(store.planArchive || [], [PLAN]);
+    for (let p = 0; p < plans.length; p++) {
+      const plan = plans[p];
+      if (!plan || !plan.sessions) continue;
+      const ids = Object.keys(plan.sessions);
+      for (let i = 0; i < ids.length; i++) {
+        const s = plan.sessions[ids[i]];
+        const ex = (s.exercises || []).find((x) => x.id === exId);
+        if (ex) return { ex: ex, session: s };
+      }
     }
     return null;
   }
@@ -350,9 +379,10 @@
   /* ---------------- cabecera y partes comunes ---------------- */
 
   function topbar() {
+    const weeks = activePlan().weeks;
     const week = weekFor(new Date());
     const pill = week > 0
-      ? '<span class="week-pill"><strong>' + (week > PLAN.weeks ? 'Etapa 2' : 'Semana ' + week) + '</strong>' + (week <= PLAN.weeks ? '<span>/8</span>' : '') + '</span>'
+      ? '<span class="week-pill"><strong>' + (week > weeks ? 'Etapa 2' : 'Semana ' + week) + '</strong>' + (week <= weeks ? '<span>/' + weeks + '</span>' : '') + '</span>'
       : '<span class="week-pill"><strong>Previa</strong></span>';
     return '<header class="topbar">' +
       '<a class="brand" href="#/hoy"><span class="brand-mark"></span>Pulso</a>' +
@@ -456,7 +486,7 @@
     }
 
     let intro = '';
-    if (!total && !store.flags.introDismissed) {
+    if (!total && !store.flags.introDismissed && !store.settings.onboarded) {
       const startD = parseISO(store.settings.startDate);
       const ready = startD > today;
       const startsToday = isSameDay(startD, today);
@@ -528,7 +558,7 @@
   }
 
   function logRow(log) {
-    const s = PLAN.sessions[log.sessionId] || { name: 'Sesión' };
+    const s = sessionById(log.sessionId) || { name: log.sessionName || 'Sesión' };
     const d = parseISO(log.date);
     const ex = Object.keys(log.exercises || {}).length;
     const sets = Object.values(log.exercises || {}).reduce((n, e) => n + (e.sets || []).filter((x) => x.done).length, 0);
@@ -543,12 +573,18 @@
   function renderPlan() {
     document.body.classList.remove('in-session');
     const today = startOfDay(new Date());
+    const plan = activePlan();
+    const weeksTotal = plan.weeks || 8;
+    const isCustom = !!(store.customPlan && plan === store.customPlan);
     const week = weekFor(today);
-    const current = clamp(week || 1, 1, PLAN.weeks);
+    const current = clamp(week || 1, 1, weeksTotal);
     const ws = week === 0 ? parseISO(store.settings.startDate) : startOfWeek(today);
+    const scheduled = (plan.schedule || []).map((r) => plan.sessions[r.sessionId]).filter(Boolean);
+    const strengthCount = scheduled.filter((s) => s.kind === 'strength').length;
+    const extraCount = scheduled.length - strengthCount;
 
     let stages = '';
-    for (let i = 1; i <= PLAN.weeks; i++) {
+    for (let i = 1; i <= weeksTotal; i++) {
       const cls = 'stage-cell' + (i < current ? ' is-past' : i === current ? ' is-now' : '');
       stages += '<div class="' + cls + '">' + i + '</div>';
     }
@@ -573,32 +609,55 @@
     guide += '</div>';
 
     let weeks = '<div class="weeks-list">';
-    PLAN.weekGuide.forEach((w) => {
+    (plan.weekGuide || PLAN.weekGuide).forEach((w) => {
       const cls = 'week-item' + (week > w.week ? ' is-past' : week === w.week ? ' is-now' : '');
       weeks += '<div class="' + cls + '"><span class="week-badge">' + w.week + '</span><div><strong>Semana ' + w.week + (week === w.week ? ' · ahora' : '') + '</strong><p>' + esc(w.focus) + '</p></div></div>';
     });
     weeks += '</div>';
 
+    const planTools = isCustom
+      ? '<section class="plan-summary card"><div class="ps-main"><span class="eyebrow">Tu plan personalizado</span>' +
+        '<strong>' + strengthCount + ' fuerza' + (extraCount ? ' + ' + extraCount + ' cardio/movilidad' : '') + '</strong>' +
+        '<span>' + plan.answers.days + ' días · ~' + plan.answers.time + ' min · ' + esc(plan.focusLabel) + '</span></div>' +
+        '<button class="btn btn-line btn-sm" type="button" data-action="start-onboarding">Ajustar</button></section>'
+      : '<section class="plan-cta card"><div><span class="eyebrow">Personalízalo</span><h2>Un plan hecho para ti</h2>' +
+        '<p>Responde unas preguntas sobre tu tiempo, equipo y foco. La app arma la rutina y la progresión.</p></div>' +
+        '<button class="btn btn-berry" type="button" data-action="start-onboarding">Crear mi plan</button></section>';
+
+    const why = isCustom
+      ? '<details class="disclosure"><summary>Por qué este plan</summary><div class="disclosure-body"><ul>' +
+        (plan.rationale || []).map((r) => '<li>' + esc(r) + '</li>').join('') + '</ul>' +
+        '<p class="about-note" style="margin-top:10px">Fuentes: ' +
+        (plan.sources || []).map((s) => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + '</a>').join(' · ') +
+        '</p><button class="text-link" type="button" data-action="plan-original-ask">Volver al plan original</button></div></details>'
+      : '';
+
+    const lede = isCustom
+      ? 'Tu plan de ' + plan.answers.days + ' días, ~' + plan.answers.time + ' min por sesión, con foco en ' + esc(plan.focusLabel) + '.'
+      : '8 semanas para construir fuerza. Tres sesiones de fuerza, cardio suave y días de recuperación.';
+
     app.innerHTML = topbar() +
       '<div class="screen-head"><p class="date-line">' + esc(stageLabel(week)) + '</p>' +
       '<h1 class="hero-title">Tu plan</h1>' +
-      '<p class="lede">8 semanas para construir fuerza. Tres sesiones de fuerza, cardio suave y días de recuperación.</p></div>' +
+      '<p class="lede">' + lede + '</p></div>' +
+      planTools +
 
       '<section class="section" style="margin-top:0">' +
-      '<div class="stage-head"><h2 class="section-title">Etapa 1</h2><span class="eyebrow">' + (week <= PLAN.weeks ? current + ' de 8' : 'Completada') + '</span></div>' +
-      '<div class="stage-bar" aria-label="Progreso de 8 semanas">' + stages + '</div>' +
+      '<div class="stage-head"><h2 class="section-title">Etapa 1</h2><span class="eyebrow">' + (week <= weeksTotal ? current + ' de ' + weeksTotal : 'Completada') + '</span></div>' +
+      '<div class="stage-bar" aria-label="Progreso de ' + weeksTotal + ' semanas">' + stages + '</div>' +
       '<div class="stage-caption"><span>Semanas 1–2: 2 series</span><span>Semana 3+: series objetivo</span></div>' +
       '<div class="note-tip">' + I.timer + '<span>El calendario es la forma más constante: te avisa incluso con la app cerrada. Actívalo y olvídate de contar los días.</span></div>' +
       '<button class="btn btn-berry btn-block" data-action="export-ics" type="button" style="margin-top:10px">' + I.calendar + 'Añadir rutina al calendario</button>' +
-      '<p class="about-note" style="text-align:center;margin-top:8px">Crea 6 eventos semanales con aviso 30 min antes.</p>' +
+      '<p class="about-note" style="text-align:center;margin-top:8px">Crea ' + plan.schedule.length + ' eventos semanales con aviso 30 min antes.</p>' +
       '</section>' +
 
       '<section class="section"><div class="section-head"><h2 class="section-title">' + (week === 0 ? 'Primera semana' : 'Esta semana') + '</h2><a class="link-arrow" href="#/progreso/constancia">Constancia ' + I.arrow + '</a></div>' + guide +
       '<p class="stage-caption" style="margin:8px 4px 0">Toca cualquier día para abrir su rutina y registrar.</p></section>' +
 
-      '<section class="section"><div class="section-head"><h2 class="section-title">Las 8 semanas</h2></div>' + weeks + '</section>' +
+      '<section class="section"><div class="section-head"><h2 class="section-title">Las ' + weeksTotal + ' semanas</h2></div>' + weeks + '</section>' +
 
       '<section class="section"><div class="section-head"><h2 class="section-title">Ten en cuenta</h2></div>' +
+      why +
       '<details class="disclosure"><summary>Principios del plan</summary><div class="disclosure-body"><ul>' + PLAN.principles.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul></div></details>' +
       '<details class="disclosure"><summary>Seguridad</summary><div class="disclosure-body"><ul>' + PLAN.safety.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul></div></details>' +
       '<details class="disclosure"><summary>Alimentación y recuperación</summary><div class="disclosure-body"><ul>' + PLAN.nutrition.map((p) => '<li>' + esc(p) + '</li>').join('') + '</ul></div></details>' +
@@ -612,13 +671,13 @@
   let current = null; // { date, id, session, week }
 
   function renderSession(id, dateISO) {
-    const session = PLAN.sessions[id];
+    const session = sessionById(id);
     if (!session) { go('#/hoy'); return; }
     document.body.classList.add('in-session');
     app.classList.add('is-session');
 
     const date = parseISO(dateISO);
-    const week = clamp(weekFor(date) || 1, 1, PLAN.weeks);
+    const week = clamp(weekFor(date) || 1, 1, activePlan().weeks);
     current = { date: dateISO, id: id, session: session, week: week };
 
     if (session.kind === 'rest') {
@@ -648,7 +707,7 @@
     if (isStrength) {
       warm = '<details class="warmup-box"' + (done === 0 ? ' open' : '') + '>' +
         '<summary><span>' + I.flame + 'Calentamiento</span></summary>' +
-        '<div class="warmup-list">' + PLAN.warmup.map((w, i) =>
+        '<div class="warmup-list">' + (activePlan().warmup || PLAN.warmup).map((w, i) =>
           '<div class="warmup-item"><span class="warm-dot">' + (i + 1) + '</span><span><b>' + esc(w.name) + '</b> · ' + esc(w.detail) + '</span></div>'
         ).join('') + '</div></details>';
     }
@@ -694,7 +753,7 @@
     const allDone = sets.length > 0 && sets.every((s) => s.done);
     const skipped = !!exLog.skipped;
     const loadLabel = ex.timed ? (ex.unit === 'min' ? 'Min' : 'Seg') : 'Reps';
-    const loadHeader = ex.load === 'bar' ? 'Peso (kg)' : ex.load === 'band' ? 'Banda' : 'Carga';
+    const loadHeader = (ex.load === 'bar' || ex.load === 'dumbbell') ? 'Peso (kg)' : ex.load === 'band' ? 'Banda' : 'Carga';
 
     let rows = '';
     sets.forEach((set, idx) => {
@@ -722,7 +781,7 @@
   }
 
   function demoThumb(ex, i, allDone) {
-    const base = 'assets/img/exercises/' + ex.id;
+    const base = 'assets/img/exercises/' + (ex.demo || ex.id);
     return '<button class="ex-demo" type="button" data-action="open-demo" data-ex="' + ex.id + '" aria-label="Ver cómo se hace el ejercicio ' + (i + 1) + ': ' + esc(ex.name) + '">' +
       '<img class="demo-a" src="' + base + '-0.jpg" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">' +
       '<img class="demo-b" src="' + base + '-1.jpg" alt="" loading="lazy" decoding="async" onerror="this.style.opacity=0">' +
@@ -735,10 +794,10 @@
     const found = findExercise(exId);
     if (!found) return;
     const ex = found.ex;
-    const base = 'assets/img/exercises/' + ex.id;
+    const base = 'assets/img/exercises/' + (ex.demo || ex.id);
     const inCurrent = current && current.session.exercises.some((x) => x.id === ex.id);
     const setsToShow = inCurrent ? targetSets(ex, current.week) : ex.sets;
-    const loadLabel = ex.load === 'bar' ? 'Peso (kg)' : ex.load === 'band' ? 'Banda' : 'Corporal';
+    const loadLabel = (ex.load === 'bar' || ex.load === 'dumbbell') ? 'Peso (kg)' : ex.load === 'band' ? 'Banda' : 'Corporal';
     openSheet(sheetHead(ex.name, 'Cómo se hace · ' + found.session.name) +
       '<div class="demo-large" role="img" aria-label="Animación de inicio y fin de ' + esc(ex.name) + '">' +
       '<img class="demo-a" src="' + base + '-0.jpg" alt="">' +
@@ -766,7 +825,7 @@
     if (ex.load === 'band') {
       const opts = ['', '5', '6', '7'].map((v) => '<option value="' + v + '"' + (String(set.load) === v ? ' selected' : '') + '>' + (v === '' ? '—' : v + ' kg') + '</option>').join('');
       loadField = '<div class="field has-select"><select data-field="load" aria-label="Resistencia de banda">' + opts + '</select></div>';
-    } else if (ex.load === 'bar') {
+    } else if (ex.load === 'bar' || ex.load === 'dumbbell') {
       loadField = '<div class="field"><input type="number" inputmode="decimal" min="0" step="0.5" data-field="load" value="' + esc(set.load) + '" placeholder="' + esc(lastLoad(ex.id) || '—') + '"><span class="suffix">kg</span></div>';
     } else {
       loadField = '<div class="field load-static"><span>Corporal</span></div>';
@@ -882,7 +941,8 @@
     // series por semana
     const start = parseISO(store.settings.startDate);
     const bars = [];
-    for (let w = 0; w < 8; w++) {
+    const totalWeeks = activePlan().weeks || 8;
+    for (let w = 0; w < totalWeeks; w++) {
       let n = 0;
       for (let i = 0; i < 7; i++) {
         const d = addDays(start, w * 7 + i);
@@ -890,7 +950,7 @@
         const log = logFor(iso(d), s.id, false);
         if (log) n += doneSets(log, s);
       }
-      bars.push({ label: 'S' + (w + 1), value: n, now: w === clamp(weekFor(new Date()), 1, 8) - 1 });
+      bars.push({ label: 'S' + (w + 1), value: n, now: w === clamp(weekFor(new Date()), 1, totalWeeks) - 1 });
     }
     const barsHtml = '<div class="chart-card card"><div class="chart-top"><strong>Series por semana</strong><span>8 semanas</span></div>' + barChart(bars) + '</div>';
 
@@ -906,14 +966,15 @@
     const logs = completedLogs();
     let series = 0;
     logs.forEach((l) => {
-      const s = PLAN.sessions[l.sessionId];
+      const s = sessionById(l.sessionId);
       if (s) series += doneSets(l, s);
     });
     const start = parseISO(store.settings.startDate);
     const today = startOfDay(new Date());
+    const totalWeeks = activePlan().weeks || 8;
 
     let grid = '<div class="cal-grid" style="margin-top:6px">';
-    for (let w = 0; w < 8; w++) {
+    for (let w = 0; w < totalWeeks; w++) {
       grid += '<div class="cal-week"><span class="cal-week-label">S' + (w + 1) + '</span>';
       for (let i = 0; i < 7; i++) {
         const d = addDays(start, w * 7 + i);
@@ -1100,10 +1161,11 @@
     const logList = logs.length
       ? '<div class="section"><div class="section-head"><h2 class="section-title">Sesiones</h2><span class="eyebrow">' + logs.length + '</span></div>' +
         logs.map((log) => {
-          const s = PLAN.sessions[log.sessionId];
+          const s = sessionById(log.sessionId);
+          const name = s ? s.name : (log.sessionName || 'Sesión');
           const note = log.notes ? '<span style="display:block;margin-top:4px;color:var(--ink-soft)">' + esc(log.notes.slice(0, 90)) + (log.notes.length > 90 ? '…' : '') + '</span>' : '';
-          return '<a class="log-item" href="#/sesion/' + log.sessionId + '/' + log.date + '"><span class="log-check">' + I.check + '</span><span class="log-main"><strong>' + esc(s ? s.name : 'Sesión') + ' · ' + esc(fmtShort(parseISO(log.date))) + '</strong>' +
-            '<span>' + doneSets(log, s) + ' series' + (log.energyAfter ? ' · energía ' + log.energyAfter + '/5' : '') + '</span>' + note + '</span><span class="log-open">Abrir</span></a>';
+          return '<a class="log-item" href="#/sesion/' + log.sessionId + '/' + log.date + '"><span class="log-check">' + I.check + '</span><span class="log-main"><strong>' + esc(name) + ' · ' + esc(fmtShort(parseISO(log.date))) + '</strong>' +
+            '<span>' + (s ? doneSets(log, s) : 0) + ' series' + (log.energyAfter ? ' · energía ' + log.energyAfter + '/5' : '') + '</span>' + note + '</span><span class="log-open">Abrir</span></a>';
         }).join('') + '</div>'
       : '';
 
@@ -1127,6 +1189,7 @@
     const installed = !!(window.matchMedia && window.matchMedia('(display-mode: standalone)').matches);
     const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
     const swReady = 'serviceWorker' in navigator;
+    const plan = activePlan();
 
     app.innerHTML = topbar() +
       '<div class="screen-head"><p class="date-line">Configuración</p><h1 class="hero-title">Ajustes</h1>' +
@@ -1138,8 +1201,13 @@
       '<div class="settings-row"><span class="sr-main"><strong>Hora del recordatorio</strong><small>Se usa en el calendario y los avisos.</small></span><input type="time" value="' + esc(s.reminderTime) + '" data-setting="reminderTime" aria-label="Hora del recordatorio"></div>' +
       '</div></div>' +
 
+      '<div class="settings-group"><h2>Mi plan</h2><div class="settings-card">' +
+      '<button class="settings-row" type="button" data-action="start-onboarding"><span class="sr-icon">' + I.dumbbell + '</span><span class="sr-main"><strong>' + (store.customPlan ? 'Ajustar mi plan' : 'Crear mi plan personalizado') + '</strong><small>' + (store.customPlan ? 'Cambia días, tiempo, equipo o foco cuando quieras.' : 'Responde unas preguntas y arma tu rutina.') + '</small></span><span class="sr-value">' + (store.customPlan ? 'Ajustar' : 'Crear') + '</span></button>' +
+      (store.customPlan ? '<button class="settings-row" type="button" data-action="plan-original-ask"><span class="sr-icon">' + I.arrow + '</span><span class="sr-main"><strong>Volver al plan original</strong><small>Vuelve al plan de 8 semanas de la etapa 1.</small></span></button>' : '') +
+      '</div></div>' +
+
       '<div class="settings-group" id="reminders"><h2>Recordatorios</h2><div class="settings-card">' +
-      '<button class="settings-row" type="button" data-action="export-ics"><span class="sr-icon">' + I.calendar + '</span><span class="sr-main"><strong>Añadir rutina al calendario</strong><small>La forma más constante: 6 eventos semanales durante 8 semanas, con aviso 30 min antes.</small></span><span class="sr-value">.ics</span></button>' +
+      '<button class="settings-row" type="button" data-action="export-ics"><span class="sr-icon">' + I.calendar + '</span><span class="sr-main"><strong>Añadir rutina al calendario</strong><small>La forma más constante: ' + plan.schedule.length + ' eventos semanales durante ' + plan.weeks + ' semanas, con aviso 30 min antes.</small></span><span class="sr-value">.ics</span></button>' +
       '<button class="settings-row" type="button" data-action="enable-notifications"><span class="sr-icon">' + I.bell + '</span><span class="sr-main"><strong>Avisos con la app abierta</strong><small>Funciona mientras Pulso esté en pantalla. Para avisos constantes, usa el calendario.</small></span><span class="sr-value">' + esc(notifState) + '</span></button>' +
       (installed
         ? '<div class="settings-row"><span class="sr-icon">' + I.check + '</span><span class="sr-main"><strong>Pulso instalada</strong><small>Ya se abre como una app en este dispositivo y funciona sin internet.</small></span><span class="sr-value">Activa</span></div>'
@@ -1160,11 +1228,413 @@
       '</div></div>' +
       '<input type="file" id="import-file" accept="application/json,.json" hidden>' +
 
-      '<div class="settings-group"><h2>Acerca de</h2><div class="settings-card"><div class="settings-row"><span class="sr-icon">' + I.info + '</span><span class="sr-main"><strong>Pulso · Etapa 1</strong><small>8 semanas de fuerza en casa. Basada en tu plan, sin evaluación médica. Tus datos viven en este dispositivo. Demos: free-exercise-db (dominio público).</small></span></div></div></div>' +
+      '<div class="settings-group"><h2>Acerca de</h2><div class="settings-card"><div class="settings-row"><span class="sr-icon">' + I.info + '</span><span class="sr-main"><strong>Pulso · Etapa 1</strong><small>8 semanas de fuerza en casa. Basada en tu plan, sin evaluación médica. Tus datos viven en este dispositivo. Demos: free-exercise-db (dominio público).</small></span></div><a class="settings-row" href="privacidad.html"><span class="sr-icon">' + I.shield + '</span><span class="sr-main"><strong>Privacidad</strong><small>Cómo se guardan tus datos y qué no hace la app.</small></span></a></div></div>' +
       '<div class="about-note" style="text-align:center;margin-top:22px">Hecho para acompañarte, no para exigirte.</div>';
 
     setTab(null);
     window.scrollTo(0, 0);
+  }
+
+  /* ---------------- onboarding ---------------- */
+
+  const ONBOARD_KEY = 'pulso.onboarding.v1';
+  let onboardingStep = 0;
+  let onboardingDraft = null;
+  let onboardingPreview = null;
+
+  const ONBOARD_STEPS = [
+    {
+      key: 'welcome',
+      title: 'Vamos a armarte un plan a tu medida',
+      sub: 'Un plan de 8 semanas con tus días, tu tiempo y tu equipo. Sin rutinas genéricas.',
+      why: 'La mejor rutina es la que puedes sostener. Por eso primero te pregunto, después armo.'
+    },
+    {
+      key: 'goal',
+      title: '¿Qué quieres conseguir?',
+      sub: 'Esto define el énfasis del plan, no promete resultados mágicos.',
+      why: 'Un objetivo claro permite elegir mejor la frecuencia, el volumen y el cardio.'
+    },
+    {
+      key: 'experience',
+      title: '¿Cuánta experiencia tienes?',
+      sub: 'Así calibro la dificultad, las series y los ejercicios.',
+      why: 'Las personas nuevas se benefician de 2–3 sesiones full-body; con experiencia se puede repartir más el volumen.'
+    },
+    {
+      key: 'days',
+      title: '¿Cuántos días puedes entrenar?',
+      sub: 'Mejor 3 días que puedas cumplir que 6 que no.',
+      why: 'La constancia manda. La OMS recomienda fuerza al menos 2 días por semana; ACSM suma que entrenar todos los grupos 2+ veces pesa más que un plan perfecto.'
+    },
+    {
+      key: 'time',
+      title: '¿Cuánto tiempo real tienes por sesión?',
+      sub: 'Ajusto el número de ejercicios y los descansos a ese tiempo.',
+      why: 'Con 20 minutos alcanza para 4 ejercicios bien hechos; con 60 puedes sumar accesorios y más series.'
+    },
+    {
+      key: 'weekdays',
+      title: '¿Qué días te acomodan?',
+      sub: 'Elige exactamente los días que quieres entrenar. Los demás serán descanso.',
+      why: 'Los días fijos hacen que la rutina sea más fácil de cumplir y de recordar.'
+    },
+    {
+      key: 'equipment',
+      title: '¿Qué tienes en casa?',
+      sub: 'Solo voy a usar el equipo que marques. El peso corporal siempre está disponible.',
+      why: 'Bandas, barra y peso corporal son efectivos para fuerza e hipertrofia; no necesitas un gimnasio.'
+    },
+    {
+      key: 'focus',
+      title: '¿Qué quieres priorizar?',
+      sub: 'Hasta 3 zonas. El resto se mantiene equilibrado.',
+      why: 'Puedo dar más volumen a tus prioridades sin descuidar el resto del cuerpo.'
+    },
+    {
+      key: 'limitations',
+      title: '¿Alguna molestia o lesión?',
+      sub: 'Voy a evitar los movimientos que más cargan esa zona. Esto no reemplaza una evaluación médica.',
+      why: 'Si algo duele, la mejor decisión es adaptar el ejercicio o consultar a un profesional. Nunca entrenar a través del dolor.'
+    },
+    {
+      key: 'cardio',
+      title: '¿Qué cardio prefieres?',
+      sub: 'Para el trabajo aeróbico y los días suaves.',
+      why: 'La OMS recomienda 150–300 min de actividad moderada por semana; caminar y el stepper cuentan.'
+    },
+    {
+      key: 'schedule',
+      title: '¿Cuándo empezamos?',
+      sub: 'Elige la fecha y la hora del recordatorio.',
+      why: 'El plan empieza el lunes de la semana que elijas. El calendario puede avisarte 30 minutos antes de cada sesión.'
+    },
+    {
+      key: 'review',
+      title: 'Tu plan está listo',
+      sub: 'Revisa la propuesta y créala. Puedes ajustar todo después.',
+      why: ''
+    }
+  ];
+
+  function defaultDaysFor(n) {
+    const map = { 2: [1, 4], 3: [1, 3, 5], 4: [1, 2, 4, 5], 5: [1, 2, 3, 4, 5] };
+    return (map[n] || map[3]).slice();
+  }
+
+  function defaultOnboardingDraft() {
+    return {
+      name: store.settings.name || '',
+      goal: 'recomp',
+      experience: 'new',
+      days: 3,
+      time: 45,
+      weekdays: [1, 3, 5],
+      equipment: ['body', 'band', 'bar', 'stepper'],
+      focus: ['glutes', 'back', 'arms'],
+      limitations: [],
+      cardio: 'stepper',
+      startDate: store.settings.startDate || defaultStart(),
+      reminderTime: store.settings.reminderTime || '18:30',
+      step: 0
+    };
+  }
+
+  function normalizeDraft(input) {
+    const d = Object.assign(defaultOnboardingDraft(), input || {});
+    d.days = [2, 3, 4, 5].indexOf(Number(d.days)) >= 0 ? Number(d.days) : 3;
+    d.time = [20, 30, 45, 60].indexOf(Number(d.time)) >= 0 ? Number(d.time) : 45;
+    d.equipment = Array.isArray(d.equipment) ? Array.from(new Set(d.equipment)) : ['body'];
+    if (d.equipment.indexOf('body') < 0) d.equipment.push('body');
+    d.focus = Array.isArray(d.focus) ? d.focus.slice(0, 3) : ['glutes', 'back', 'arms'];
+    d.limitations = Array.isArray(d.limitations)
+      ? d.limitations.filter((x) => ['knee', 'back', 'shoulder'].indexOf(x) >= 0)
+      : [];
+    d.weekdays = Array.isArray(d.weekdays)
+      ? Array.from(new Set(d.weekdays.map(Number).filter((x) => x >= 0 && x <= 6)))
+      : [];
+    if (d.weekdays.length !== d.days) d.weekdays = defaultDaysFor(d.days);
+    d.startDate = d.startDate ? iso(startOfWeek(parseISO(d.startDate))) : defaultStart();
+    d.reminderTime = /^\d{2}:\d{2}$/.test(d.reminderTime) ? d.reminderTime : '18:30';
+    d.step = Number(d.step) || 0;
+    return d;
+  }
+
+  function saveOnboardingDraft() {
+    if (!onboardingDraft) return;
+    onboardingDraft.step = onboardingStep;
+    try {
+      localStorage.setItem(ONBOARD_KEY, JSON.stringify(onboardingDraft));
+    } catch (e) {}
+  }
+
+  function clearOnboardingDraft() {
+    try { localStorage.removeItem(ONBOARD_KEY); } catch (e) {}
+    onboardingDraft = null;
+    onboardingPreview = null;
+  }
+
+  function ensureOnboardingDraft() {
+    if (!onboardingDraft) {
+      try {
+        const raw = JSON.parse(localStorage.getItem(ONBOARD_KEY) || 'null');
+        if (raw) onboardingDraft = normalizeDraft(raw);
+      } catch (e) {}
+    }
+    if (!onboardingDraft) onboardingDraft = normalizeDraft({});
+    onboardingStep = Math.min(Math.max(Number(onboardingDraft.step) || 0, 0), ONBOARD_STEPS.length - 1);
+  }
+
+  function startOnboarding() {
+    const existing = store.customPlan && store.customPlan.answers ? store.customPlan.answers : null;
+    onboardingDraft = normalizeDraft(existing || {});
+    onboardingDraft.startDate = store.settings.startDate || onboardingDraft.startDate;
+    onboardingDraft.reminderTime = store.settings.reminderTime || onboardingDraft.reminderTime;
+    onboardingStep = 0;
+    onboardingPreview = null;
+    saveOnboardingDraft();
+    go('#/onboarding');
+  }
+
+  function onboardingValid(step) {
+    if (!step) return false;
+    switch (step.key) {
+      case 'welcome': return true;
+      case 'goal': return !!onboardingDraft.goal;
+      case 'experience': return !!onboardingDraft.experience;
+      case 'days': return !!onboardingDraft.days;
+      case 'time': return !!onboardingDraft.time;
+      case 'weekdays': return onboardingDraft.weekdays.length === onboardingDraft.days;
+      case 'equipment': return onboardingDraft.equipment.indexOf('body') >= 0;
+      case 'focus': return onboardingDraft.focus.length >= 1 && onboardingDraft.focus.length <= 3;
+      case 'limitations': return true;
+      case 'cardio': return !!onboardingDraft.cardio;
+      case 'schedule': return !!onboardingDraft.startDate && !!onboardingDraft.reminderTime;
+      case 'review': return true;
+      default: return true;
+    }
+  }
+
+  function singleCards(key, options, value) {
+    return '<div class="onboard-options">' + options.map((o) =>
+      '<button class="opt-card' + (value === o.value ? ' is-on' : '') + '" type="button" data-action="ob-single" data-key="' + key + '" data-value="' + esc(o.value) + '" aria-pressed="' + (value === o.value) + '">' +
+      '<span class="opt-emoji" aria-hidden="true">' + o.emoji + '</span>' +
+      '<span class="opt-main"><strong>' + esc(o.title) + '</strong><small>' + esc(o.sub) + '</small></span>' +
+      '<span class="opt-check" aria-hidden="true">' + I.check + '</span></button>').join('') + '</div>';
+  }
+
+  function compactCards(key, options, value) {
+    return '<div class="opt-grid">' + options.map((o) =>
+      '<button class="opt-card opt-compact' + (Number(value) === Number(o.value) ? ' is-on' : '') + '" type="button" data-action="ob-single" data-key="' + key + '" data-value="' + o.value + '" aria-pressed="' + (Number(value) === Number(o.value)) + '">' +
+      '<strong>' + o.value + '</strong><small>' + esc(o.sub) + '</small></button>').join('') + '</div>';
+  }
+
+  function chipOptions(key, options, selected, fixedValue) {
+    return '<div class="chip-select">' + options.map((o) => {
+      const on = fixedValue && fixedValue === o.value ? true : selected.indexOf(o.value) >= 0;
+      return '<button class="chip-option' + (on ? ' is-on' : '') + (fixedValue === o.value ? ' is-fixed' : '') + '" type="button" data-action="ob-multi" data-key="' + key + '" data-value="' + esc(o.value) + '" aria-pressed="' + on + '">' +
+        '<span class="chip-check" aria-hidden="true">' + I.check + '</span><span>' + o.emoji + ' ' + esc(o.title) + '</span></button>';
+    }).join('') + '</div>';
+  }
+
+  function dayPicker() {
+    const order = [1, 2, 3, 4, 5, 6, 0];
+    return '<div class="day-picker">' + order.map((dow) =>
+      '<button class="day-opt' + (onboardingDraft.weekdays.indexOf(dow) >= 0 ? ' is-on' : '') + '" type="button" data-action="ob-day" data-value="' + dow + '" aria-pressed="' + (onboardingDraft.weekdays.indexOf(dow) >= 0) + '">' + DOW_TINY[(dow + 6) % 7] + '</button>').join('') + '</div>' +
+      '<p class="onboard-count">' + onboardingDraft.weekdays.length + ' de ' + onboardingDraft.days + ' días elegidos</p>';
+  }
+
+  function onboardingBody(step) {
+    const d = onboardingDraft;
+    if (step.key === 'welcome') {
+      return '<div class="field-row"><label for="ob-name">Tu nombre (opcional)</label><input class="input onboard-name" id="ob-name" type="text" data-ob="name" value="' + esc(d.name) + '" placeholder="Para saludarte" autocomplete="given-name"></div>' +
+        '<p class="onboard-note">Son 12 pasos cortos, unos 2 minutos. Puedes cambiar todo después desde Plan.</p>' +
+        '<div style="margin-top:16px"><button class="text-link" type="button" data-action="ob-skip">' + (store.customPlan ? 'Salir sin cambiar' : 'Prefiero seguir con el plan original') + '</button></div>';
+    }
+    if (step.key === 'goal') {
+      return singleCards('goal', [
+        { value: 'recomp', emoji: '🔥', title: 'Recomposición y fuerza', sub: 'Ganar fuerza, tono y hábitos sostenibles.' },
+        { value: 'glutes', emoji: '🍑', title: 'Glúteos y piernas', sub: 'Más foco en glúteos, piernas y cadena posterior.' },
+        { value: 'fat', emoji: '⚡', title: 'Perder grasa', sub: 'Fuerza + cardio suave, sin dietas extremas.' },
+        { value: 'health', emoji: '🌿', title: 'Salud y energía', sub: 'Moverte mejor, más energía y constancia.' }
+      ], d.goal);
+    }
+    if (step.key === 'experience') {
+      return singleCards('experience', [
+        { value: 'new', emoji: '🌱', title: 'Nueva o volviendo', sub: 'Menos de 3 meses o después de un parate largo.' },
+        { value: 'some', emoji: '🔁', title: 'Algo de experiencia', sub: '3–12 meses entrenando con cierta regularidad.' },
+        { value: 'inter', emoji: '💪', title: 'Con experiencia', sub: 'Más de un año y técnica estable.' }
+      ], d.experience);
+    }
+    if (step.key === 'days') {
+      return compactCards('days', [
+        { value: 2, sub: 'mínimo efectivo' },
+        { value: 3, sub: 'equilibrio' },
+        { value: 4, sub: 'más foco' },
+        { value: 5, sub: 'exigente' }
+      ], d.days) + '<p class="onboard-note">Si eliges 4 o 5, el plan puede incluir cardio o movilidad además de la fuerza.</p>';
+    }
+    if (step.key === 'time') {
+      return compactCards('time', [
+        { value: 20, sub: 'exprés' },
+        { value: 30, sub: 'corto' },
+        { value: 45, sub: 'cómodo' },
+        { value: 60, sub: 'completo' }
+      ], d.time) + '<p class="onboard-note">El tiempo incluye el calentamiento. La app calcula la duración de cada sesión.</p>';
+    }
+    if (step.key === 'weekdays') {
+      return dayPicker();
+    }
+    if (step.key === 'equipment') {
+      return chipOptions('equipment', [
+        { value: 'body', emoji: '🧘', title: 'Peso corporal' },
+        { value: 'band', emoji: '🎗️', title: 'Bandas' },
+        { value: 'bar', emoji: '🏋️', title: 'Barra y discos' },
+        { value: 'dumbbell', emoji: '🏋️‍♀️', title: 'Mancuernas' },
+        { value: 'chair', emoji: '🪑', title: 'Silla o banco' },
+        { value: 'stepper', emoji: '👟', title: 'Mini stepper' }
+      ], d.equipment, 'body') + '<p class="onboard-note">El peso corporal siempre está. Marca solo lo que tengas; si algo falta, el plan busca una alternativa.</p>';
+    }
+    if (step.key === 'focus') {
+      return chipOptions('focus', [
+        { value: 'glutes', emoji: '🍑', title: 'Glúteos' },
+        { value: 'legs', emoji: '🦵', title: 'Piernas' },
+        { value: 'back', emoji: '🧗', title: 'Espalda' },
+        { value: 'arms', emoji: '💪', title: 'Brazos' },
+        { value: 'core', emoji: '🧠', title: 'Core' },
+        { value: 'shoulders', emoji: '🫱', title: 'Hombros' },
+        { value: 'cardio', emoji: '❤️', title: 'Cardio' }
+      ], d.focus, null) + '<p class="onboard-count">' + d.focus.length + ' de 3 prioridades</p>';
+    }
+    if (step.key === 'limitations') {
+      const chips = [
+        { value: 'none', emoji: '✅', title: 'Ninguna', on: d.limitations.length === 0 },
+        { value: 'knee', emoji: '🦵', title: 'Rodillas', on: d.limitations.indexOf('knee') >= 0 },
+        { value: 'back', emoji: '🧍', title: 'Espalda baja', on: d.limitations.indexOf('back') >= 0 },
+        { value: 'shoulder', emoji: '🫱', title: 'Hombros', on: d.limitations.indexOf('shoulder') >= 0 }
+      ];
+      return '<div class="chip-select">' + chips.map((o) =>
+        '<button class="chip-option' + (o.on ? ' is-on' : '') + '" type="button" data-action="ob-multi" data-key="limitations" data-value="' + o.value + '" aria-pressed="' + o.on + '">' +
+        '<span class="chip-check" aria-hidden="true">' + I.check + '</span><span>' + o.emoji + ' ' + esc(o.title) + '</span></button>').join('') + '</div>' +
+        '<p class="onboard-note">Si duele al moverte, detente. Una molestia persistente merece una evaluación profesional.</p>';
+    }
+    if (step.key === 'cardio') {
+      return singleCards('cardio', [
+        { value: 'stepper', emoji: '👟', title: 'Mini stepper', sub: 'Bajo impacto y fácil de dosificar.' },
+        { value: 'walk', emoji: '🚶', title: 'Caminata', sub: 'Al aire libre o en cinta, a ritmo cómodo.' },
+        { value: 'both', emoji: '🔀', title: 'Ambos', sub: 'Alterno stepper y caminata.' },
+        { value: 'none', emoji: '🚫', title: 'Sin cardio extra', sub: 'Solo fuerza y movilidad.' }
+      ], d.cardio);
+    }
+    if (step.key === 'schedule') {
+      return '<div class="field-row"><label for="ob-start">Inicio de la etapa</label><input class="input" id="ob-start" type="date" data-ob="startDate" value="' + esc(d.startDate) + '"></div>' +
+        '<div class="field-row"><label for="ob-time">Hora del recordatorio</label><input class="input" id="ob-time" type="time" data-ob="reminderTime" value="' + esc(d.reminderTime) + '"></div>' +
+        '<p class="onboard-note">La semana 1 empieza el lunes de la fecha elegida. El calendario puede avisarte 30 min antes.</p>';
+    }
+    if (step.key === 'review') {
+      return onboardingReview();
+    }
+    return '';
+  }
+
+  function onboardingReview() {
+    if (!window.PulsoPlanner) return '<p class="onboard-note">No se pudo cargar el generador de planes.</p>';
+    const plan = window.PulsoPlanner.buildPlan(onboardingDraft, { seed: 'p' + Date.now().toString(36) });
+    onboardingPreview = plan;
+    const strengths = plan.schedule.filter((r) => plan.sessions[r.sessionId] && plan.sessions[r.sessionId].kind === 'strength').length;
+    const extras = plan.schedule.length - strengths;
+    const days = plan.schedule.map((r) => {
+      const s = plan.sessions[r.sessionId];
+      if (!s) return '';
+      return '<div class="review-day"><span class="rd-day">' + DOW_TINY[(r.dow + 6) % 7] + '</span><strong>' + esc(s.name) + '</strong><span>' + s.exercises.length + ' ej · ' + esc(s.duration) + '</span></div>';
+    }).join('');
+
+    return '<div class="summary-grid" style="margin-top:0"><div class="sg"><strong>' + plan.answers.days + '</strong><span>días/semana</span></div>' +
+      '<div class="sg"><strong>' + strengths + '</strong><span>de fuerza</span></div>' +
+      '<div class="sg"><strong>' + plan.answers.time + '</strong><span>min/sesión</span></div></div>' +
+      '<div class="review-card card" style="margin-bottom:12px"><div class="chart-top"><strong>Tu semana</strong><span>' + esc(plan.focusLabel) + '</span></div>' +
+      '<div class="review-days">' + (days || '<p class="onboard-note">Sin sesiones: revisa tu equipo y limitaciones.</p>') + '</div></div>' +
+      '<div class="chart-card card"><div class="chart-top"><strong>Por qué te propongo esto</strong><span>' + (extras ? strengths + ' fuerza + ' + extras + ' extra' : strengths + ' fuerza') + '</span></div>' +
+      '<ul class="review-rationale">' + (plan.rationale || []).slice(0, 5).map((r) => '<li>' + esc(r) + '</li>').join('') + '</ul></div>' +
+      '<details class="disclosure"><summary>Fuentes y criterios</summary><div class="disclosure-body"><p>Reglas basadas en actividad física y fuerza de la OMS, el position stand de ACSM 2026 y revisiones de entrenamiento en casa y glúteos.</p><div class="source-list">' +
+      plan.sources.map((s) => '<a href="' + esc(s.url) + '" target="_blank" rel="noopener">' + esc(s.label) + '</a>').join('') + '</div></div></details>' +
+      '<p class="onboard-note">Puedes ajustar días, equipo y foco después desde Plan → Ajustar. Tus registros se mantienen.</p>' +
+      '<div style="margin-top:12px"><button class="text-link" type="button" data-action="ob-skip">Salir sin cambiar</button></div>';
+  }
+
+  function renderOnboarding() {
+    ensureOnboardingDraft();
+    document.body.classList.remove('in-session');
+    document.body.classList.add('in-onboarding');
+    app.classList.add('is-onboarding');
+    app.classList.remove('is-session');
+    document.body.classList.remove('locked');
+
+    onboardingStep = Math.min(Math.max(onboardingStep, 0), ONBOARD_STEPS.length - 1);
+    const step = ONBOARD_STEPS[onboardingStep];
+    const pct = Math.round((onboardingStep / (ONBOARD_STEPS.length - 1)) * 100);
+    const valid = onboardingValid(step);
+    const footer = '<div class="onboard-actions">' +
+      (onboardingStep > 0 ? '<button class="btn btn-line btn-back" type="button" data-action="ob-back">Atrás</button>' : '') +
+      '<button class="btn btn-berry" type="button" data-action="' + (step.key === 'review' ? 'ob-finish' : 'ob-next') + '"' + (valid ? '' : ' disabled') + '>' + (step.key === 'review' ? 'Crear mi plan' : step.key === 'welcome' ? 'Empezar' : 'Siguiente') + '</button></div>';
+
+    app.innerHTML = '<div class="onboard">' +
+      '<header class="onboard-top"><span class="brand"><span class="brand-mark"></span>Pulso</span>' +
+      (step.key === 'review' ? '' : '<button class="onboard-skip" type="button" data-action="ob-skip">' + (store.customPlan ? 'Salir' : 'Saltar') + '</button>') +
+      '</header>' +
+      '<div class="onboard-progress"><div class="track"><div class="fill" style="width:' + pct + '%"></div></div><span class="onboard-step">' + (onboardingStep + 1) + ' / ' + ONBOARD_STEPS.length + '</span></div>' +
+      '<h1 class="onboard-title">' + esc(step.title) + '</h1>' +
+      '<p class="onboard-sub">' + esc(step.sub) + '</p>' +
+      (step.why ? '<div class="onboard-why">' + I.info + '<span>' + esc(step.why) + '</span></div>' : '') +
+      onboardingBody(step) +
+      footer +
+      '</div>';
+    setTab(null);
+    window.scrollTo(0, 0);
+  }
+
+  function skipOnboarding() {
+    store.settings.onboarded = true;
+    saveStore();
+    clearOnboardingDraft();
+    go('#/hoy');
+    toast(store.customPlan ? 'Seguimos con tu plan actual.' : 'Seguimos con el plan original. Puedes personalizarlo cuando quieras.');
+  }
+
+  function finishOnboarding() {
+    if (!window.PulsoPlanner) {
+      toast('No se pudo cargar el generador de planes.');
+      return;
+    }
+    const plan = onboardingPreview || window.PulsoPlanner.buildPlan(onboardingDraft, { seed: 'p' + Date.now().toString(36) });
+    if (store.customPlan) {
+      store.planArchive = [store.customPlan].concat(store.planArchive || []).slice(0, 3);
+    }
+    store.customPlan = plan;
+    store.settings.onboarded = true;
+    store.settings.startDate = plan.answers.startDate || onboardingDraft.startDate;
+    store.settings.reminderTime = plan.answers.reminderTime || onboardingDraft.reminderTime;
+    if (plan.answers.name) store.settings.name = plan.answers.name;
+    saveStore();
+    clearOnboardingDraft();
+    go('#/hoy');
+    toast('Plan personalizado listo. Tu semana 1 empieza el ' + fmtShort(parseISO(store.settings.startDate)) + '.');
+  }
+
+  function askPlanOriginal() {
+    openConfirm('¿Volver al plan original?', 'Tu plan personalizado quedará archivado y volverás al plan de 8 semanas de la etapa 1. Tus registros se mantienen.', 'plan-original', 'Volver al original');
+  }
+
+  function applyPlanOriginal() {
+    if (store.customPlan) {
+      store.planArchive = [store.customPlan].concat(store.planArchive || []).slice(0, 3);
+      store.customPlan = null;
+    }
+    store.settings.onboarded = true;
+    saveStore();
+    closeSheet();
+    go('#/plan');
+    toast('Estás de vuelta en el plan original.');
   }
 
   /* ---------------- hojas (sheets) ---------------- */
@@ -1204,7 +1674,7 @@
         if (!set.done) return;
         const load = Number(set.load) || 0;
         const reps = Number(set.reps) || 0;
-        if (ex.load === 'bar') volume += load * reps;
+        if (ex.load === 'bar' || ex.load === 'dumbbell') volume += load * reps;
       });
     });
     const energyBtns = [1, 2, 3, 4, 5].map((v) =>
@@ -1479,9 +1949,10 @@
       'X-WR-TIMEZONE:America/Santiago'
     ];
 
-    PLAN.schedule.forEach((item) => {
-      const s = PLAN.sessions[item.sessionId];
-      if (s.kind === 'rest') return;
+    const plan = activePlan();
+    plan.schedule.forEach((item) => {
+      const s = plan.sessions[item.sessionId];
+      if (!s || s.kind === 'rest') return;
       const offset = (item.dow + 6) % 7;
       const first = addDays(start, offset);
       const dur = s.kind === 'strength' ? 55 : s.kind === 'cardio' ? 30 : s.kind === 'recovery' ? 30 : 20;
@@ -1565,6 +2036,8 @@
       logs: incoming.logs || {},
       measures: Array.isArray(incoming.measures) ? incoming.measures : [],
       journal: Array.isArray(incoming.journal) ? incoming.journal : [],
+      planArchive: Array.isArray(incoming.planArchive) ? incoming.planArchive : [],
+      customPlan: incoming.customPlan || null,
       flags: Object.assign(base.flags, incoming.flags || {})
     };
     pendingImport = null;
@@ -1628,6 +2101,102 @@
 
   function handleAction(action, d, el) {
     switch (action) {
+      case 'start-onboarding':
+        startOnboarding();
+        break;
+
+      case 'ob-single': {
+        ensureOnboardingDraft();
+        const key = d.key;
+        if (!key) break;
+        onboardingDraft[key] = (key === 'days' || key === 'time') ? Number(d.value) : d.value;
+        if (key === 'days' && onboardingDraft.weekdays.length !== onboardingDraft.days) {
+          onboardingDraft.weekdays = defaultDaysFor(onboardingDraft.days);
+        }
+        saveOnboardingDraft();
+        renderOnboarding();
+        break;
+      }
+
+      case 'ob-multi': {
+        ensureOnboardingDraft();
+        const key = d.key;
+        const value = d.value;
+        if (!key || !value) break;
+        if (key === 'equipment') {
+          if (value === 'body') break;
+          const i = onboardingDraft.equipment.indexOf(value);
+          if (i >= 0) onboardingDraft.equipment.splice(i, 1);
+          else onboardingDraft.equipment.push(value);
+        } else if (key === 'focus') {
+          const i = onboardingDraft.focus.indexOf(value);
+          if (i >= 0) onboardingDraft.focus.splice(i, 1);
+          else {
+            if (onboardingDraft.focus.length >= 3) { toast('Máximo 3 prioridades.'); break; }
+            onboardingDraft.focus.push(value);
+          }
+        } else if (key === 'limitations') {
+          if (value === 'none') {
+            onboardingDraft.limitations = [];
+          } else {
+            const i = onboardingDraft.limitations.indexOf(value);
+            if (i >= 0) onboardingDraft.limitations.splice(i, 1);
+            else onboardingDraft.limitations.push(value);
+          }
+        }
+        saveOnboardingDraft();
+        renderOnboarding();
+        break;
+      }
+
+      case 'ob-day': {
+        ensureOnboardingDraft();
+        const value = Number(d.value);
+        const i = onboardingDraft.weekdays.indexOf(value);
+        if (i >= 0) {
+          onboardingDraft.weekdays.splice(i, 1);
+        } else {
+          if (onboardingDraft.weekdays.length >= onboardingDraft.days) onboardingDraft.weekdays.shift();
+          onboardingDraft.weekdays.push(value);
+        }
+        saveOnboardingDraft();
+        renderOnboarding();
+        break;
+      }
+
+      case 'ob-next': {
+        ensureOnboardingDraft();
+        if (!onboardingValid(ONBOARD_STEPS[onboardingStep])) break;
+        onboardingStep = Math.min(onboardingStep + 1, ONBOARD_STEPS.length - 1);
+        saveOnboardingDraft();
+        renderOnboarding();
+        break;
+      }
+
+      case 'ob-back': {
+        ensureOnboardingDraft();
+        onboardingStep = Math.max(0, onboardingStep - 1);
+        saveOnboardingDraft();
+        renderOnboarding();
+        break;
+      }
+
+      case 'ob-skip':
+        skipOnboarding();
+        break;
+
+      case 'ob-finish':
+        finishOnboarding();
+        break;
+
+      case 'plan-original-ask':
+        askPlanOriginal();
+        break;
+
+      case 'plan-original':
+        applyPlanOriginal();
+        break;
+
       case 'back':
         if (history.length > 1) history.back();
         else go('#/hoy');
@@ -1704,6 +2273,8 @@
         const log = logFor(current.date, current.id, true);
         const notes = $('#session-notes');
         if (notes) log.notes = notes.value;
+        log.sessionName = current.session.name;
+        log.sessionSubtitle = current.session.subtitle;
         log.completed = true;
         log.completedAt = new Date().toISOString();
         saveStore();
@@ -1896,6 +2467,13 @@
       return;
     }
 
+    if (inp.matches('[data-ob]')) {
+      ensureOnboardingDraft();
+      onboardingDraft[inp.dataset.ob] = inp.value;
+      saveOnboardingDraft();
+      return;
+    }
+
     if (!current) return;
 
     if (inp.matches('.set-row [data-field]')) {
@@ -1928,6 +2506,19 @@
     if (inp.id === 'import-file' && inp.files && inp.files[0]) {
       importJSON(inp.files[0]);
       inp.value = '';
+      return;
+    }
+
+    if (inp.matches('[data-ob]')) {
+      ensureOnboardingDraft();
+      const key = inp.dataset.ob;
+      onboardingDraft[key] = inp.value;
+      if (key === 'startDate' && inp.value) {
+        const monday = iso(startOfWeek(parseISO(inp.value)));
+        onboardingDraft.startDate = monday;
+        inp.value = monday;
+      }
+      saveOnboardingDraft();
       return;
     }
 
@@ -2003,6 +2594,18 @@
   function route() {
     const hash = location.hash || '#/hoy';
     let m;
+
+    document.body.classList.remove('in-onboarding');
+    app.classList.remove('is-onboarding');
+
+    if (hash.indexOf('#/onboarding') === 0) {
+      renderOnboarding();
+      return;
+    }
+    if (!store.settings.onboarded && hash === '#/hoy') {
+      location.hash = '#/onboarding';
+      return;
+    }
 
     if ((m = hash.match(/^#\/sesion\/([A-Za-z0-9_-]+)\/(\d{4}-\d{2}-\d{2})$/))) {
       renderSession(m[1], m[2]);

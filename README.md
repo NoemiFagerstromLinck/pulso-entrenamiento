@@ -10,6 +10,7 @@ App web instalable (PWA) para seguir el plan de entrenamiento en casa de 8 seman
 
 ## Qué incluye
 
+- **Plan personalizado**: cuestionario de 12 pasos (objetivo, experiencia, días, tiempo, equipo, prioridades, molestias y cardio) que arma la rutina y la progresión.
 - **Calendario semanal** con las sesiones de fuerza, cardio, recuperación y descanso.
 - **Acceso a la rutina de ayer** en la portada, pensado para quienes entrenan después de medianoche (a las 00:xx se marca con la hora).
 - **Rutina completa**: series, repeticiones, descanso, indicaciones y etiquetas por ejercicio.
@@ -23,6 +24,38 @@ App web instalable (PWA) para seguir el plan de entrenamiento en casa de 8 seman
 - **Modo offline** y diseño mobile-first.
 
 Las semanas 1 y 2 usan **2 series por ejercicio** automáticamente; desde la semana 3 aparecen las series objetivo. Todo se puede editar o saltar sin que la app lo trate como un fracaso.
+
+---
+
+## Plan a tu medida
+
+La primera vez que abres Pulso te hace 12 preguntas:
+
+1. Objetivo (recomposición, glúteos/piernas, perder grasa o salud).
+2. Experiencia.
+3. Días por semana.
+4. Tiempo real por sesión.
+5. Días concretos.
+6. Equipo disponible (peso corporal, bandas, barra, mancuernas, silla, stepper).
+7. Hasta 3 prioridades (glúteos, piernas, espalda, brazos, core, hombros, cardio).
+8. Molestias o lesiones (rodillas, espalda baja, hombros).
+9. Cardio preferido.
+10. Fecha de inicio y hora del recordatorio.
+11. Revisión con resumen, sesiones y fuentes.
+12. Crear el plan.
+
+El generador elige el split (full-body o tren superior/inferior), los ejercicios disponibles según tu equipo, las series y descansos según el tiempo, y evita los movimientos que cargan una zona sensible. Las semanas 1–2 son de técnica con 2 series; desde la semana 3 suben las series y la progresión.
+
+Puedes **ajustarlo** desde **Plan → Ajustar** o **Ajustes → Mi plan**. También puedes **volver al plan original** de la etapa 1 sin perder tus registros.
+
+> Es una guía general de ejercicio, no una evaluación médica ni una prescripción individual.
+
+### Base de las recomendaciones
+
+- **OMS 2020**: 150–300 minutos de actividad moderada por semana y fuerza de todos los grupos principales al menos 2 días por semana. [Guía](https://www.who.int/publications/i/item/9789240015128)
+- **ACSM 2026** (position stand): entrenar todos los grupos al menos 2 veces por semana, 2–3 series por ejercicio, ~10 series por grupo muscular por semana para hipertrofia; la constancia pesa más que el plan perfecto. Bandas y peso corporal son efectivos. [Resumen](https://acsm.org/resistance-training-guidelines-update-2026/)
+- **Entrenamiento en casa**: las revisiones de programas no supervisados muestran mejoras en fuerza y función, con la adherencia como principal desafío. [Revisión 2021](https://doi.org/10.1016/j.arr.2021.101368)
+- **Glúteos**: 2–3 sesiones por semana, 10–20 series duras semanales y variedad de empuje de cadera, sentadilla, bisagra, zancada y abducción. [Revisión 2025](https://www.frontiersin.org/articles/10.3389/fphys.2025.1542334/full)
 
 ---
 
@@ -50,6 +83,8 @@ Y abrir `http://localhost:4173`.
 
 También queda disponible el botón **Instalar Pulso** en *Ajustes* cuando el navegador lo permite.
 
+La primera vez que la abras te hará el cuestionario para armar tu plan. Puedes saltarlo y usar el plan original, o personalizarlo después desde **Plan → Ajustar**.
+
 ### 3. Recordatorios constantes (lo importante)
 
 El navegador solo puede enviar avisos mientras la app está abierta. Para que el celular te avise **siempre**, el plan se agrega al calendario del sistema:
@@ -60,7 +95,7 @@ El navegador solo puede enviar avisos mientras la app está abierta. Para que el
    - **iPhone:** se abre en Calendario → *Añadir todos*.
    - **Android:** con Google Calendar → *Importar*.
    - **Google Calendar en computador:** Configuración → Importar y exportar → Importar.
-4. Quedan **6 eventos semanales durante 8 semanas**, cada uno con aviso **30 minutos antes**.
+4. Quedan los **eventos semanales de tu plan durante 8 semanas** (6 en el plan original; 4 o más en el personalizado), cada uno con aviso **30 minutos antes**.
 
 La hora del recordatorio se configura en *Ajustes → Hora del recordatorio* antes de descargar el archivo. El archivo `pulso-rutina.ics` incluido en esta carpeta ya está generado con inicio el **lunes 7 de diciembre de 2026 a las 18:30**.
 
@@ -82,19 +117,24 @@ La hora del recordatorio se configura en *Ajustes → Hora del recordatorio* ant
 ```
 mi-entrenamiento/
 ├─ index.html               # shell de la app
+├─ privacidad.html          # política de privacidad
+├─ PLAY_STORE.md            # checklist para Android
 ├─ manifest.webmanifest     # instalación PWA
 ├─ sw.js                    # caché offline
 ├─ pulso-rutina.ics         # calendario listo para importar
 ├─ assets/
 │  ├─ styles.css            # sistema visual
 │  ├─ app.js                # lógica, rutas, gráficos, temporizador
-│  ├─ data.js               # todo el plan convertido en datos
+│  ├─ data.js               # plan original de 8 semanas
+│  ├─ library.js            # biblioteca de ejercicios con demos
+│  ├─ planner.js            # generador del plan personalizado
 │  ├─ fonts/                # Clash Display + Satoshi (autoalojadas)
 │  └─ img/exercises/        # demos: 2 fases por ejercicio
 ├─ icons/                   # íconos PWA generados
 └─ tools/
    ├─ make-icons.cjs        # regenera los PNG del ícono
-   └─ generate-ics.cjs      # regenera el calendario
+   ├─ generate-ics.cjs      # regenera el calendario
+   └─ fetch-demos.cjs       # descarga las demos públicas
 ```
 
 ## Demos de movimiento
@@ -113,11 +153,22 @@ node tools/fetch-demos.cjs
 # regenerar íconos (sin dependencias)
 node tools/make-icons.cjs
 
+# regenerar las demos desde free-exercise-db
+node tools/fetch-demos.cjs
+
 # regenerar el calendario con otra fecha/hora
 $env:PULSO_START="2026-12-07"; $env:PULSO_TIME="18:30"; node tools/generate-ics.cjs
 ```
 
-Al publicar cambios, sube el número de `CACHE` en `sw.js` (`pulso-v2`, `pulso-v3`…) para que los dispositivos tomen la versión nueva.
+Al publicar cambios, sube el número de `CACHE` en `sw.js` (`pulso-v12`, `pulso-v13`…) para que los dispositivos tomen la versión nueva.
+
+---
+
+## Android / Play Store
+
+La PWA ya se instala desde Chrome. Para publicarla en Google Play falta la cuenta de desarrollador, la app Android (TWA o Capacitor), la firma, los assets de la ficha y los formularios de Play. El checklist completo está en **[PLAY_STORE.md](PLAY_STORE.md)**.
+
+La política de privacidad para la ficha está en **<https://noemifagerstromlinck.github.io/pulso-entrenamiento/privacidad.html>**.
 
 ---
 
