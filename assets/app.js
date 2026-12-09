@@ -72,11 +72,13 @@
         sound: true,
         vibrate: true,
         notifications: false,
-        onboarded: false
+        onboarded: false,
+        waterGoal: 2000
       },
       logs: {},
       measures: [],
       journal: [],
+      wellness: { water: {}, breathing: {}, breaks: {}, moods: {} },
       planArchive: [],
       customPlan: null,
       flags: { introDismissed: false, lastNotified: '', nudgeDismissed: false }
@@ -101,6 +103,11 @@
     store.planArchive = Array.isArray(store.planArchive) ? store.planArchive : [];
     store.customPlan = store.customPlan || null;
     if (typeof store.settings.onboarded !== 'boolean') store.settings.onboarded = false;
+    store.wellness = store.wellness || {};
+    store.wellness.water = store.wellness.water || {};
+    store.wellness.breathing = store.wellness.breathing || {};
+    store.wellness.breaks = store.wellness.breaks || {};
+    store.wellness.moods = store.wellness.moods || {};
   }
 
   let saveFailed = false;
@@ -148,6 +155,13 @@
     const id = row ? row.sessionId : 'descanso';
     return (plan.sessions && plan.sessions[id]) || PLAN.sessions.descanso;
   };
+
+  function calendarEventCount(plan) {
+    return (plan.schedule || []).filter((r) => {
+      const s = plan.sessions && plan.sessions[r.sessionId];
+      return s && s.kind !== 'rest';
+    }).length;
+  }
 
   function weekFor(date) {
     const diff = diffDays(date, parseISO(store.settings.startDate));
@@ -373,8 +387,156 @@
     chart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5h16"/><path d="M5 16l4.2-4.6 3.3 2.6L20 6"/></svg>',
     info: '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8.5"/><path d="M12 11v5M12 8h.01"/></svg>',
     flame: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3s5.2 4.3 5.2 9.1a5.2 5.2 0 0 1-10.4 0c0-2.1 1-3.6 2-4.6.4 1.5 1.2 2.3 2.1 2.5C11 8.1 11.4 5.5 12 3Z"/></svg>',
-    x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>'
+    x: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    heart: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.4-7.5-9.6A4.3 4.3 0 0 1 12 8a4.3 4.3 0 0 1 7.5 2.9c0 5.2-7.5 9.6-7.5 9.6Z"/></svg>',
+    drop: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.5s6.5 7.2 6.5 11.5a6.5 6.5 0 0 1-13 0C5.5 10.7 12 3.5 12 3.5Z"/></svg>'
   };
+
+  /* ---------------- Momo, la mascota ---------------- */
+
+  const MOMO_INNER =
+    '<g><path d="M140 172 C196 176 216 142 214 104 C212 86 196 80 190 94 C180 118 184 140 158 152Z" fill="#B8B1D4"/><path d="M208 100 q-4 -18 10 -22 q10 14 0 28Z" fill="#FFF6E9"/><path d="M188 112 q12 10 16 26 M200 102 q8 10 8 28" fill="none" stroke="#FFF6E9" stroke-width="4" stroke-linecap="round" opacity=".35"/></g>' +
+    '<ellipse cx="108" cy="161" rx="60" ry="45" fill="#C9C3E6"/>' +
+    '<ellipse cx="108" cy="165" rx="35" ry="32" fill="#FFF6E9"/>' +
+    '<ellipse cx="72" cy="184" rx="19" ry="12" fill="#B7AFD8"/><ellipse cx="144" cy="184" rx="19" ry="12" fill="#B7AFD8"/>' +
+    '<circle cx="56" cy="54" r="30" fill="#C9C3E6"/><circle cx="164" cy="54" r="30" fill="#C9C3E6"/>' +
+    '<circle cx="56" cy="54" r="16" fill="#F6B3C8"/><circle cx="164" cy="54" r="16" fill="#F6B3C8"/>' +
+    '<ellipse cx="110" cy="108" rx="73" ry="64" fill="#C9C3E6"/>' +
+    '<circle cx="45" cy="125" r="12" fill="#C9C3E6"/><circle cx="175" cy="125" r="12" fill="#C9C3E6"/>' +
+    '<circle cx="100" cy="45" r="8" fill="#C9C3E6"/><circle cx="112" cy="41" r="10" fill="#C9C3E6"/><circle cx="124" cy="46" r="7" fill="#C9C3E6"/>' +
+    '<g stroke="#8D84A6" stroke-width="2" stroke-linecap="round" opacity=".7"><path d="M54 124 L26 117 M54 132 L25 132"/><path d="M166 124 L194 117 M166 132 L195 132"/></g>' +
+    '<g class="eyes-open"><ellipse cx="86" cy="106" rx="10" ry="13" fill="#3F3550"/><ellipse cx="134" cy="106" rx="10" ry="13" fill="#3F3550"/><circle cx="83" cy="101" r="3.8" fill="#FFF"/><circle cx="131" cy="101" r="3.8" fill="#FFF"/><circle cx="89" cy="111" r="1.6" fill="#FFF" opacity=".8"/><circle cx="137" cy="111" r="1.6" fill="#FFF" opacity=".8"/></g>' +
+    '<g class="eyes-closed" fill="none" stroke="#4B3F5E" stroke-width="4.5" stroke-linecap="round"><path d="M76 108 Q86 117 96 108"/><path d="M124 108 Q134 117 144 108"/></g>' +
+    '<ellipse cx="110" cy="136" rx="29" ry="21" fill="#FFF6E9"/>' +
+    '<path d="M104 128 Q110 133 116 128 Q113 138 110 139 Q107 138 104 128Z" fill="#EE7FA5"/>' +
+    '<path class="mouth-smile" d="M110 139 Q105 147 99 143 M110 139 Q115 147 121 143" fill="none" stroke="#5F587A" stroke-width="3" stroke-linecap="round"/>' +
+    '<path class="mouth-open" d="M102 141 Q110 155 118 141Z" fill="#5F587A"/>' +
+    '<ellipse cx="60" cy="130" rx="10" ry="6" fill="#F6B3C8" opacity=".85"/><ellipse cx="160" cy="130" rx="10" ry="6" fill="#F6B3C8" opacity=".85"/>' +
+    '<g class="mood-zzz" fill="#8B7CF6" font-family="Fredoka, sans-serif"><text x="166" y="58" font-size="19" font-weight="600">z</text><text x="180" y="42" font-size="13" font-weight="600">z</text></g>' +
+    '<g class="mood-heart" fill="#F49AC1"><path d="M168 66c-5-6-14-1-10 6l10 10 10-10c4-7-5-12-10-6Z"/></g>' +
+    '<g class="mood-sparkles" fill="#FFC94D"><path d="M166 58l3 8 8 3-8 3-3 8-3-8-8-3 8-3Z"/><path d="M185 84l2 5 5 2-5 2-2 5-2-5-5-2 5-2Z"/></g>' +
+    '<g class="mood-drop" fill="#8ED8F8"><path d="M170 62c-7 10-11 16-11 21a11 11 0 0 0 22 0c0-5-4-11-11-21Z"/></g>';
+
+  function momoSvg(mood, cls) {
+    return '<svg class="momo ' + (cls || '') + '" data-mood="' + (mood || 'happy') + '" viewBox="0 0 220 220" aria-hidden="true" focusable="false">' + MOMO_INNER + '</svg>';
+  }
+
+  /* ---------------- bienestar ---------------- */
+
+  const WELL_MOODS = [
+    { e: '😔', label: 'Bajón' },
+    { e: '😐', label: 'Regular' },
+    { e: '🙂', label: 'Bien' },
+    { e: '😌', label: 'En calma' },
+    { e: '🌟', label: 'Genial' }
+  ];
+
+  function wellnessData() {
+    if (!store.wellness) store.wellness = {};
+    const w = store.wellness;
+    if (!w.water) w.water = {};
+    if (!w.breathing) w.breathing = {};
+    if (!w.breaks) w.breaks = {};
+    if (!w.moods) w.moods = {};
+    return w;
+  }
+
+  function waterGoal() {
+    const g = Number(store.settings.waterGoal) || 2000;
+    return Math.min(4000, Math.max(1000, g));
+  }
+
+  function waterToday() {
+    return Number(wellnessData().water[iso(new Date())]) || 0;
+  }
+
+  function addWater(ml) {
+    const w = wellnessData();
+    const key = iso(new Date());
+    w.water[key] = Math.max(0, (Number(w.water[key]) || 0) + Number(ml || 0));
+    saveStore();
+  }
+
+  function moodToday() {
+    return wellnessData().moods[iso(new Date())] || '';
+  }
+
+  function setMood(emoji) {
+    wellnessData().moods[iso(new Date())] = emoji;
+    saveStore();
+  }
+
+  function recentDays(n) {
+    const out = [];
+    const today = startOfDay(new Date());
+    for (let i = n - 1; i >= 0; i--) out.push(addDays(today, -i));
+    return out;
+  }
+
+  function weekWater() {
+    const goal = waterGoal();
+    return recentDays(7).map((d) => {
+      const ml = Number(wellnessData().water[iso(d)]) || 0;
+      return { date: d, ml: ml, on: ml >= goal, part: ml > 0 && ml < goal };
+    });
+  }
+
+  function calmMinutesWeek() {
+    const keys = recentDays(7).map(iso);
+    return keys.reduce((n, k) => n + (Number(wellnessData().breathing[k]) || 0), 0);
+  }
+
+  function breakCountWeek() {
+    const keys = recentDays(7).map(iso);
+    return keys.reduce((n, k) => n + (Number(wellnessData().breaks[k]) || 0), 0);
+  }
+
+  function todaySessionLog() {
+    const s = sessionFor(new Date());
+    return logFor(iso(new Date()), s.id, false);
+  }
+
+  function momoMessage() {
+    const water = waterToday();
+    const goal = waterGoal();
+    const mood = moodToday();
+    const log = todaySessionLog();
+    const h = new Date().getHours();
+    if (water >= goal) return '¡Meta de agua! Momo está brillando hoy.';
+    if (mood === '😔') return 'Está bien no estar al 100. Un respiro y seguimos juntas.';
+    if (mood === '😐') return 'Día regular, y aun así estás aquí. Eso cuenta.';
+    if (mood === '🙂') return 'Qué bueno que estés bien. Sigue a tu ritmo.';
+    if (mood === '😌' || mood === '🌟') return 'Me alegra que estés así. Cuídate mucho.';
+    if (log && log.completed) return '¡Entrenaste! Momo está muy orgulloso de ti.';
+    if (h >= 15 && water < goal * 0.4) return 'Un vasito de agua, ¿te animas?';
+    return 'Respira, hidrátate y vamos paso a paso.';
+  }
+
+  function momoMood() {
+    const water = waterToday();
+    const goal = waterGoal();
+    const s = sessionFor(new Date());
+    const log = todaySessionLog();
+    if (water >= goal) return 'hydrated';
+    if (s.kind === 'rest' && !(log && log.completed)) return 'sleepy';
+    if (log && log.completed) return 'cheer';
+    const mood = moodToday();
+    if (mood === '😔' || mood === '😐') return 'zen';
+    return 'happy';
+  }
+
+  function wellnessHomeCard() {
+    const water = waterToday();
+    const goal = waterGoal();
+    const pct = clamp(Math.round((water / goal) * 100), 0, 100);
+    return '<section class="momo-home-card">' +
+      '<div class="momo-home-top"><div class="momo-bubble"><strong>Momo dice</strong><span>' + esc(momoMessage()) + '</span></div>' + momoSvg(momoMood(), 'momo-home') + '</div>' +
+      '<div class="water-mini"><div class="water-mini-fill" style="width:' + pct + '%"></div></div>' +
+      '<div class="water-mini-meta"><span>' + fmtNum(water) + ' / ' + fmtNum(goal) + ' ml</span>' +
+      '<button type="button" data-action="water-add" data-ml="250">+ 250 ml</button>' +
+      '<a href="#/bienestar">Bienestar ' + I.arrow + '</a></div>' +
+      '</section>';
+  }
 
   /* ---------------- cabecera y partes comunes ---------------- */
 
@@ -449,7 +611,7 @@
           '<a href="#/sesion/' + nxt.session.id + '/' + iso(nxt.date) + '">Ver sesión ' + I.arrow + '</a></div>'
         : '';
       mainCard = '<section class="main-card is-rest">' +
-        '<span class="ghost-letter" aria-hidden="true">D</span>' +
+        '<span class="main-momo" aria-hidden="true">' + momoSvg('sleepy', 'momo-main') + '</span>' +
         '<div class="card-kicker">Hoy · ' + esc(fmtLong(today)) + '</div>' +
         '<h1 class="hero-title">Descanso</h1>' +
         '<p class="card-sub">La recuperación también es parte del progreso. No hay nada que compensar.</p>' +
@@ -462,7 +624,7 @@
         ? '<span class="chip">' + I.check + 'Completada</span>'
         : (week <= 2 ? '<span class="chip">2 series esta etapa</span>' : '');
       mainCard = '<section class="main-card' + (isOptional ? ' is-optional' : '') + '">' +
-        '<span class="ghost-letter" aria-hidden="true">' + esc(s.letter || 'P') + '</span>' +
+        '<span class="main-momo" aria-hidden="true">' + momoSvg(completed ? 'cheer' : 'happy', 'momo-main') + '</span>' +
         '<div class="card-kicker"><span class="live-dot"></span>' + (completed ? 'Sesión completada' : 'Hoy · ' + esc(fmtLong(today))) + '</div>' +
         '<h1 class="hero-title">' + esc(s.name) + '</h1>' +
         '<p class="card-sub">' + esc(s.subtitle) + '</p>' +
@@ -512,6 +674,7 @@
       weekStrip() +
       mainCard +
       previousSessionRow(today) +
+      wellnessHomeCard() +
       nudge +
       '<section class="card week-card">' +
       '<div class="ring"><svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">' +
@@ -527,11 +690,11 @@
       '<div class="quick-grid">' +
       '<button class="quick" data-action="timer-quick" type="button"><span class="quick-icon">' + I.timer + '</span><strong>Descanso</strong><span>Temporizador</span></button>' +
       '<a class="quick" href="#/progreso/medidas"><span class="quick-icon">' + I.ruler + '</span><strong>Medidas</strong><span>Cada 4 semanas</span></a>' +
-      '<a class="quick" href="#/diario"><span class="quick-icon">' + I.note + '</span><strong>Diario</strong><span>Notas y ánimo</span></a>' +
+      '<a class="quick" href="#/bienestar"><span class="quick-icon">' + I.heart + '</span><strong>Bienestar</strong><span>Agua y calma</span></a>' +
       '</div></div>' +
       intro +
       lastRow +
-      '<p class="about-note" style="margin-top:26px;text-align:center">Pulso no es una evaluación médica. Si algo duele, detente.</p>';
+      '<p class="about-note" style="margin-top:26px;text-align:center">Pulso no es una evaluación médica ni terapia. Si algo duele o pesa, pide ayuda.</p>';
     setTab('hoy');
     window.scrollTo(0, 0);
   }
@@ -648,7 +811,7 @@
       '<div class="stage-caption"><span>Semanas 1–2: 2 series</span><span>Semana 3+: series objetivo</span></div>' +
       '<div class="note-tip">' + I.timer + '<span>El calendario es la forma más constante: te avisa incluso con la app cerrada. Actívalo y olvídate de contar los días.</span></div>' +
       '<button class="btn btn-berry btn-block" data-action="export-ics" type="button" style="margin-top:10px">' + I.calendar + 'Añadir rutina al calendario</button>' +
-      '<p class="about-note" style="text-align:center;margin-top:8px">Crea ' + plan.schedule.length + ' eventos semanales con aviso 30 min antes.</p>' +
+      '<p class="about-note" style="text-align:center;margin-top:8px">Crea ' + calendarEventCount(plan) + ' eventos semanales con aviso 30 min antes.</p>' +
       '</section>' +
 
       '<section class="section"><div class="section-head"><h2 class="section-title">' + (week === 0 ? 'Primera semana' : 'Esta semana') + '</h2><a class="link-arrow" href="#/progreso/constancia">Constancia ' + I.arrow + '</a></div>' + guide +
@@ -1175,8 +1338,316 @@
       '<button class="btn btn-berry btn-block" type="button" data-action="add-journal">' + I.plus + 'Nueva nota</button>' +
       '<div class="section">' + list + '</div>' +
       logList;
-    setTab('diario');
+    setTab('bienestar');
     window.scrollTo(0, 0);
+  }
+
+  /* ---------------- bienestar ---------------- */
+
+  function renderBienestar() {
+    document.body.classList.remove('in-session', 'in-breath');
+    app.classList.remove('is-session', 'is-breath');
+    const water = waterToday();
+    const goal = waterGoal();
+    const cups = Math.max(4, Math.round(goal / 250));
+    const filled = Math.min(cups, Math.floor(water / 250));
+    const pct = clamp(Math.round((water / goal) * 100), 0, 100);
+    const mood = moodToday();
+    const calm = calmMinutesWeek();
+    const breaks = breakCountWeek();
+    const week = weekWater();
+    const days = recentDays(7);
+    const name = store.settings.name ? esc(store.settings.name) : '';
+
+    const drops = Array.from({ length: cups }, (_, i) =>
+      '<span class="hydro-drop' + (i < filled ? ' is-on' : '') + '">' + I.drop + '</span>').join('');
+
+    const weekBars = week.map((d) =>
+      '<div class="ww' + (d.on ? ' is-on' : d.part ? ' is-part' : '') + '"><span>' + DOW_SHORT[(d.date.getDay() + 6) % 7] + '</span><i></i></div>').join('');
+
+    const moodButtons = WELL_MOODS.map((m) =>
+      '<button type="button" class="' + (mood === m.e ? 'is-on' : '') + '" data-action="mood-checkin" data-mood="' + m.e + '" aria-pressed="' + (mood === m.e) + '"><span>' + m.e + '</span><small>' + m.label + '</small></button>').join('');
+
+    const moodWeek = days.map((d) => {
+      const e = wellnessData().moods[iso(d)] || '·';
+      return '<div class="mw"><span>' + e + '</span><small>' + DOW_SHORT[(d.getDay() + 6) % 7] + '</small></div>';
+    }).join('');
+
+    const entries = store.journal.slice().sort((a, b) => (a.date < b.date ? 1 : -1)).slice(0, 3);
+    const journalMini = entries.length
+      ? '<div class="journal-mini">' + entries.map((j) =>
+        '<div class="jm"><span>' + esc(j.mood || '📝') + '</span><div><strong>' + esc(fmtShort(parseISO(j.date))) + '</strong><p>' + esc(j.text) + '</p></div></div>').join('') + '</div>'
+      : '<div style="text-align:center;padding:6px 0 2px">' + momoSvg('sleepy', 'momo-empty') +
+        '<p class="onboard-note" style="margin-top:0">Aún no hay notas. Escribe lo que necesites, sin filtro.</p></div>';
+
+    app.innerHTML = topbar() +
+      '<div class="screen-head"><p class="date-line">Bienestar</p><h1 class="hero-title">Momo y tú</h1>' +
+      '<p class="lede">Un espacio para hidratarte, respirar y bajar un cambio. Sin exigirte.</p></div>' +
+
+      '<section class="wellness-hero">' +
+      '<div class="wellness-hero-text"><span class="eyebrow">Tu espacio de calma</span>' +
+      '<strong>' + (name ? 'Hola, ' + name : 'Hola, qué bueno verte') + '</strong>' +
+      '<p>No tienes que poder con todo hoy. Con un vasito de agua y una respiración ya es un buen comienzo.</p>' +
+      '<div class="momo-bubble"><strong>Momo dice</strong><span>' + esc(momoMessage()) + '</span></div></div>' +
+      momoSvg(momoMood(), 'momo-hero') +
+      '</section>' +
+
+      '<section class="wellness-card hydro">' +
+      '<div class="wc-head"><strong>Hidratación</strong><span>' + pct + '% de ' + fmtNum(goal) + ' ml</span></div>' +
+      '<div class="hydro-top"><div class="hydro-glass" style="--fill:' + pct + '%"></div>' +
+      '<div class="hydro-info"><div class="hydro-big">' + fmtNum(water) + '<small>ml</small></div>' +
+      '<div class="hydro-sub">' + (water >= goal ? '¡Meta de hoy! Momo está hidratado.' : filled + ' de ' + cups + ' vasos · meta ' + fmtNum(goal) + ' ml') + '</div>' +
+      '<div class="hydro-drops">' + drops + '</div></div></div>' +
+      '<div class="hydro-buttons"><button class="btn btn-berry" type="button" data-action="water-add" data-ml="250">+ 250 ml</button>' +
+      '<button class="btn btn-line" type="button" data-action="water-add" data-ml="-250"' + (water <= 0 ? ' disabled' : '') + '>− 250</button></div>' +
+      '<div class="water-week">' + weekBars + '</div>' +
+      '</section>' +
+
+      '<section class="wellness-card breath-card">' +
+      '<div class="wc-head"><strong>Respira conmigo</strong><span>' + calm + ' min esta semana</span></div>' +
+      '<div class="breath-mini"><div class="breath-mini-orb">' + momoSvg('zen', 'momo-breath') + '</div>' +
+      '<div class="breath-mini-info"><strong>Calma 4-4</strong><span>Inhala 4 · exhala 4. Sin prisa.</span></div></div>' +
+      '<div class="breath-presets">' + [1, 3, 5].map((m) =>
+        '<button class="pill-btn" type="button" data-action="breath-open" data-minutes="' + m + '" data-pattern="calma">' + m + ' min</button>').join('') + '</div>' +
+      '</section>' +
+
+      '<section class="wellness-card pause-card">' +
+      '<div class="wc-head"><strong>Pausa de 1 minuto</strong><span>' + breaks + ' pausas</span></div>' +
+      '<p>Suelta los hombros, mira lejos y respira. El mundo puede esperar un minuto.</p>' +
+      '<div class="wellness-actions"><button class="btn btn-primary" type="button" data-action="breath-open" data-minutes="1" data-pattern="calma" data-mode="pause">Tomar pausa</button></div>' +
+      '</section>' +
+
+      '<section class="wellness-card moodcard">' +
+      '<div class="wc-head"><strong>¿Cómo te sientes hoy?</strong><span>Sin filtro</span></div>' +
+      '<div class="mood-check">' + moodButtons + '</div>' +
+      '<p class="onboard-note" style="margin-top:10px">' + (mood ? 'Momo lo guardó. No tienes que estar bien todo el tiempo.' : 'Elige la carita que más se parezca. No hay respuesta incorrecta.') + '</p>' +
+      '<div class="mood-week">' + moodWeek + '</div>' +
+      '</section>' +
+
+      '<section class="wellness-card" style="background:#fff">' +
+      '<div class="wc-head"><strong>Tu diario</strong><button class="text-link" type="button" data-action="add-journal">Nueva nota</button></div>' +
+      journalMini +
+      '<div class="wellness-actions" style="justify-content:flex-end"><a class="link-arrow" href="#/diario">Ver todo ' + I.arrow + '</a></div>' +
+      '</section>' +
+
+      '<p class="wellness-note">Momo te acompaña, pero no reemplaza terapia. Si estás pasando por un momento difícil, habla con alguien de confianza o con un profesional. Si necesitas ayuda urgente, contacta a tu servicio de emergencia local. · <a href="privacidad.html">Privacidad</a></p>';
+
+    setTab('bienestar');
+    window.scrollTo(0, 0);
+  }
+
+  /* ---------------- respiración ---------------- */
+
+  const BREATH_PATTERNS = {
+    calma: { name: 'Calma 4-4', steps: [['Inhala', 4, 'is-inhale'], ['Exhala', 4, 'is-exhale']] },
+    caja: { name: 'Caja 4-4-4-4', steps: [['Inhala', 4, 'is-inhale'], ['Sostén', 4, ''], ['Exhala', 4, 'is-exhale'], ['Sostén', 4, '']] },
+    '478': { name: '4-7-8', steps: [['Inhala', 4, 'is-inhale'], ['Sostén', 7, ''], ['Exhala', 8, 'is-exhale']] }
+  };
+
+  let breathState = null;
+
+  function ensureBreathState() {
+    if (!breathState) {
+      breathState = {
+        pattern: 'calma', minutes: 3, running: false, done: false,
+        phaseIndex: 0, phaseLeft: 0, remaining: 180,
+        mode: 'breathe', autoStart: false, timer: null
+      };
+    }
+    return breathState;
+  }
+
+  function breathSteps() {
+    return (BREATH_PATTERNS[breathState.pattern] || BREATH_PATTERNS.calma).steps;
+  }
+
+  function openBreathing(minutes, pattern, mode) {
+    const m = [1, 3, 5].indexOf(Number(minutes)) >= 0 ? Number(minutes) : 3;
+    const p = BREATH_PATTERNS[pattern] ? pattern : 'calma';
+    if (breathState && breathState.timer) clearInterval(breathState.timer);
+    const firstPhase = BREATH_PATTERNS[p].steps[0][1];
+    breathState = {
+      pattern: p, minutes: m, running: false, done: false,
+      phaseIndex: 0, phaseLeft: firstPhase, remaining: m * 60,
+      mode: mode === 'pause' ? 'pause' : 'breathe',
+      autoStart: mode === 'pause', timer: null
+    };
+    go('#/bienestar/respirar');
+  }
+
+  function stopBreath(reset, silent) {
+    if (!breathState) return;
+    if (breathState.timer) clearInterval(breathState.timer);
+    breathState.timer = null;
+    breathState.running = false;
+    if (reset) {
+      breathState.done = false;
+      breathState.remaining = breathState.minutes * 60;
+      breathState.phaseIndex = 0;
+      breathState.phaseLeft = 0;
+      breathState.autoStart = false;
+    }
+    if (!silent) renderBreathing();
+  }
+
+  function startBreath() {
+    ensureBreathState();
+    if (breathState.running) return;
+    if (breathState.done) {
+      breathState.done = false;
+      breathState.remaining = breathState.minutes * 60;
+      breathState.phaseIndex = 0;
+      breathState.phaseLeft = 0;
+    }
+    if (breathState.remaining <= 0) breathState.remaining = breathState.minutes * 60;
+    const steps = breathSteps();
+    if (!breathState.phaseLeft) breathState.phaseIndex = 0;
+    if (!breathState.phaseLeft) breathState.phaseLeft = steps[0][1];
+    breathState.running = true;
+    primeAudio();
+    if (breathState.timer) clearInterval(breathState.timer);
+    renderBreathing();
+    breathState.timer = setInterval(breathTick, 1000);
+    updateBreathDom();
+  }
+
+  function pauseBreath() {
+    if (!breathState) return;
+    if (breathState.timer) clearInterval(breathState.timer);
+    breathState.timer = null;
+    breathState.running = false;
+    renderBreathing();
+  }
+
+  function breathTick() {
+    if (!breathState || !breathState.running) return;
+    const steps = breathSteps();
+    breathState.remaining = Math.max(0, breathState.remaining - 1);
+    breathState.phaseLeft = Math.max(0, breathState.phaseLeft - 1);
+    if (breathState.remaining <= 0) {
+      finishBreath();
+      return;
+    }
+    if (breathState.phaseLeft <= 0) {
+      breathState.phaseIndex = (breathState.phaseIndex + 1) % steps.length;
+      breathState.phaseLeft = steps[breathState.phaseIndex][1];
+    }
+    updateBreathDom();
+  }
+
+  function updateBreathDom() {
+    if (!breathState) return;
+    const steps = breathSteps();
+    const phase = steps[breathState.phaseIndex] || steps[0];
+    const total = breathState.minutes * 60;
+    const timeEl = document.getElementById('breath-time');
+    const phaseEl = document.getElementById('breath-phase');
+    const barEl = document.getElementById('breath-progress');
+    const orb = document.getElementById('breath-orb');
+    if (timeEl) timeEl.textContent = fmtTime(breathState.remaining);
+    if (phaseEl) phaseEl.textContent = phase[0];
+    if (barEl) barEl.style.width = clamp(((total - breathState.remaining) / total) * 100, 0, 100) + '%';
+    if (orb && phase[2]) {
+      orb.classList.remove('is-inhale', 'is-exhale');
+      orb.classList.add(phase[2]);
+    }
+  }
+
+  function finishBreath() {
+    if (!breathState) return;
+    if (breathState.timer) clearInterval(breathState.timer);
+    breathState.timer = null;
+    breathState.running = false;
+    breathState.done = true;
+    const w = wellnessData();
+    const key = iso(new Date());
+    w.breathing[key] = (Number(w.breathing[key]) || 0) + breathState.minutes;
+    if (breathState.mode === 'pause') w.breaks[key] = (Number(w.breaks[key]) || 0) + 1;
+    saveStore();
+    softChime();
+    if (store.settings.vibrate && navigator.vibrate) {
+      try { navigator.vibrate([80, 60, 140]); } catch (e) {}
+    }
+    renderBreathing();
+  }
+
+  function softChime() {
+    if (!store.settings.sound) return;
+    try {
+      audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const t0 = audioCtx.currentTime;
+      [528, 660].forEach((freq, i) => {
+        const t = t0 + i * 0.18;
+        const osc = audioCtx.createOscillator();
+        const gain = audioCtx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, t);
+        gain.gain.setValueAtTime(0.0001, t);
+        gain.gain.exponentialRampToValueAtTime(0.05, t + 0.05);
+        gain.gain.exponentialRampToValueAtTime(0.0001, t + 1.3);
+        osc.connect(gain);
+        gain.connect(audioCtx.destination);
+        osc.start(t);
+        osc.stop(t + 1.4);
+      });
+    } catch (e) {}
+  }
+
+  function renderBreathing() {
+    ensureBreathState();
+    document.body.classList.remove('in-session');
+    document.body.classList.add('in-breath');
+    app.classList.add('is-breath');
+    app.classList.remove('is-session');
+    const s = breathState;
+    const total = s.minutes * 60;
+    const steps = breathSteps();
+    const phase = steps[s.phaseIndex] || steps[0];
+    const pct = clamp(((total - s.remaining) / total) * 100, 0, 100);
+
+    const head = '<div class="breath-head"><button class="back-btn" type="button" data-action="breath-back">' + I.arrow.replace('<svg', '<svg style="transform:rotate(180deg)"') + 'Bienestar</button><span class="eyebrow">Momo respira contigo</span></div>';
+
+    if (s.done) {
+      app.innerHTML = '<div class="breath-screen">' + head +
+        '<div class="breath-finished">' + momoSvg('cheer', '') +
+        '<strong>Qué bien</strong>' +
+        '<p>' + s.minutes + ' minuto' + (s.minutes === 1 ? '' : 's') + ' de calma. Momo está orgulloso de ti. Puedes volver cuando quieras.</p>' +
+        '<a class="btn btn-berry" href="#/bienestar">Volver a Bienestar</a></div></div>';
+      setTab(null);
+      window.scrollTo(0, 0);
+      return;
+    }
+
+    const patternPills = Object.keys(BREATH_PATTERNS).map((key) =>
+      '<button class="pill-btn' + (s.pattern === key ? ' is-on' : '') + '" type="button" data-action="breath-pattern" data-pattern="' + key + '"' + (s.running ? ' disabled' : '') + '>' + BREATH_PATTERNS[key].name + '</button>').join('');
+    const minutePills = [1, 3, 5].map((m) =>
+      '<button class="pill-btn' + (s.minutes === m ? ' is-on' : '') + '" type="button" data-action="breath-minutes" data-minutes="' + m + '"' + (s.running ? ' disabled' : '') + '>' + m + ' min</button>').join('');
+
+    const phaseText = s.running ? phase[0] : (s.remaining === total ? 'Cuando quieras' : 'En pausa');
+    const orbClass = s.running && phase[2] ? phase[2] : '';
+    const controls = s.running
+      ? '<div class="breath-controls"><button class="btn btn-line" type="button" data-action="breath-pause">Pausa</button><button class="btn btn-berry" type="button" data-action="breath-stop">Terminar</button></div>'
+      : '<div class="breath-controls"><button class="btn btn-berry" type="button" data-action="breath-start">' + (s.remaining < total ? 'Seguir' : 'Empezar') + '</button></div>';
+
+    app.innerHTML = '<div class="breath-screen">' + head +
+      '<h1 class="breath-title">Respira conmigo</h1>' +
+      '<p class="breath-sub">' + (s.mode === 'pause' ? 'Una pausa de un minuto: suelta los hombros, mira lejos y respira.' : 'Sigue el círculo. Inhala cuando crezca y exhala cuando se achique.') + '</p>' +
+      '<div class="breath-orb ' + orbClass + '" id="breath-orb">' + momoSvg('zen', 'momo-breath') + '</div>' +
+      '<div class="breath-phase" id="breath-phase">' + phaseText + '</div>' +
+      '<div class="breath-timer" id="breath-time">' + fmtTime(s.remaining) + '</div>' +
+      '<div class="breath-progress"><div id="breath-progress" style="width:' + pct + '%"></div></div>' +
+      controls +
+      '<div class="breath-options"><div class="breath-option-row">' + patternPills + '</div><div class="breath-option-row">' + minutePills + '</div></div>' +
+      '<p class="wellness-note">Si te marea o te cuesta respirar, para y vuelve a tu ritmo.</p>' +
+      '</div>';
+    setTab(null);
+    window.scrollTo(0, 0);
+
+    if (s.autoStart) {
+      s.autoStart = false;
+      startBreath();
+    }
   }
 
   /* ---------------- ajustes ---------------- */
@@ -1206,8 +1677,16 @@
       (store.customPlan ? '<button class="settings-row" type="button" data-action="plan-original-ask"><span class="sr-icon">' + I.arrow + '</span><span class="sr-main"><strong>Volver al plan original</strong><small>Vuelve al plan de 8 semanas de la etapa 1.</small></span></button>' : '') +
       '</div></div>' +
 
+      '<div class="settings-group"><h2>Bienestar</h2><div class="settings-card">' +
+      '<div class="settings-row"><span class="sr-icon">' + I.drop + '</span><span class="sr-main"><strong>Meta de agua</strong><small>Momo te recuerda sin presionar. Se reinicia cada día.</small></span>' +
+      '<select class="input" style="width:112px;min-height:38px;padding:6px 8px;font-size:12px" data-setting="waterGoal" aria-label="Meta de agua">' +
+      [1500, 2000, 2500, 3000].map((v) => '<option value="' + v + '"' + (Number(s.waterGoal || 2000) === v ? ' selected' : '') + '>' + v + ' ml</option>').join('') +
+      '</select></div>' +
+      '<a class="settings-row" href="#/bienestar"><span class="sr-icon">' + I.heart + '</span><span class="sr-main"><strong>Ir a Bienestar</strong><small>Agua, respiración, pausas, ánimo y diario.</small></span></a>' +
+      '</div></div>' +
+
       '<div class="settings-group" id="reminders"><h2>Recordatorios</h2><div class="settings-card">' +
-      '<button class="settings-row" type="button" data-action="export-ics"><span class="sr-icon">' + I.calendar + '</span><span class="sr-main"><strong>Añadir rutina al calendario</strong><small>La forma más constante: ' + plan.schedule.length + ' eventos semanales durante ' + plan.weeks + ' semanas, con aviso 30 min antes.</small></span><span class="sr-value">.ics</span></button>' +
+      '<button class="settings-row" type="button" data-action="export-ics"><span class="sr-icon">' + I.calendar + '</span><span class="sr-main"><strong>Añadir rutina al calendario</strong><small>La forma más constante: ' + calendarEventCount(plan) + ' eventos semanales durante ' + plan.weeks + ' semanas, con aviso 30 min antes.</small></span><span class="sr-value">.ics</span></button>' +
       '<button class="settings-row" type="button" data-action="enable-notifications"><span class="sr-icon">' + I.bell + '</span><span class="sr-main"><strong>Avisos con la app abierta</strong><small>Funciona mientras Pulso esté en pantalla. Para avisos constantes, usa el calendario.</small></span><span class="sr-value">' + esc(notifState) + '</span></button>' +
       (installed
         ? '<div class="settings-row"><span class="sr-icon">' + I.check + '</span><span class="sr-main"><strong>Pulso instalada</strong><small>Ya se abre como una app en este dispositivo y funciona sin internet.</small></span><span class="sr-value">Activa</span></div>'
@@ -1228,7 +1707,7 @@
       '</div></div>' +
       '<input type="file" id="import-file" accept="application/json,.json" hidden>' +
 
-      '<div class="settings-group"><h2>Acerca de</h2><div class="settings-card"><div class="settings-row"><span class="sr-icon">' + I.info + '</span><span class="sr-main"><strong>Pulso · Etapa 1</strong><small>8 semanas de fuerza en casa. Basada en tu plan, sin evaluación médica. Tus datos viven en este dispositivo. Demos: free-exercise-db (dominio público).</small></span></div><a class="settings-row" href="privacidad.html"><span class="sr-icon">' + I.shield + '</span><span class="sr-main"><strong>Privacidad</strong><small>Cómo se guardan tus datos y qué no hace la app.</small></span></a></div></div>' +
+      '<div class="settings-group"><h2>Acerca de</h2><div class="settings-card"><div class="settings-row"><span class="sr-icon">' + I.info + '</span><span class="sr-main"><strong>Pulso · entrenamiento y bienestar</strong><small>Plan, hidratación, pausas y diario con Momo. Sin evaluación médica ni terapia. Tus datos viven en este dispositivo. Demos: free-exercise-db (dominio público).</small></span></div><a class="settings-row" href="privacidad.html"><span class="sr-icon">' + I.shield + '</span><span class="sr-main"><strong>Privacidad</strong><small>Cómo se guardan tus datos y qué no hace la app.</small></span></a></div></div>' +
       '<div class="about-note" style="text-align:center;margin-top:22px">Hecho para acompañarte, no para exigirte.</div>';
 
     setTab(null);
@@ -1447,7 +1926,9 @@
   function onboardingBody(step) {
     const d = onboardingDraft;
     if (step.key === 'welcome') {
-      return '<div class="field-row"><label for="ob-name">Tu nombre (opcional)</label><input class="input onboard-name" id="ob-name" type="text" data-ob="name" value="' + esc(d.name) + '" placeholder="Para saludarte" autocomplete="given-name"></div>' +
+      return '<div class="onboard-momo">' + momoSvg('cheer', 'momo-onboard') +
+        '<div class="momo-bubble"><strong>Momo dice</strong><span>Vamos a armar algo que puedas sostener. Sin culpa y a tu ritmo.</span></div></div>' +
+        '<div class="field-row"><label for="ob-name">Tu nombre (opcional)</label><input class="input onboard-name" id="ob-name" type="text" data-ob="name" value="' + esc(d.name) + '" placeholder="Para saludarte" autocomplete="given-name"></div>' +
         '<p class="onboard-note">Son 12 pasos cortos, unos 2 minutos. Puedes cambiar todo después desde Plan.</p>' +
         '<div style="margin-top:16px"><button class="text-link" type="button" data-action="ob-skip">' + (store.customPlan ? 'Salir sin cambiar' : 'Prefiero seguir con el plan original') + '</button></div>';
     }
@@ -2197,6 +2678,70 @@
         applyPlanOriginal();
         break;
 
+      case 'water-add': {
+        const ml = Number(d.ml) || 0;
+        addWater(ml);
+        const onWell = location.hash.indexOf('#/bienestar') === 0 && location.hash.indexOf('#/bienestar/respirar') !== 0;
+        const y = window.scrollY;
+        if (onWell) renderBienestar();
+        else renderHome();
+        window.scrollTo(0, y);
+        toast(ml > 0 ? '+250 ml. Momo está contento.' : 'Ajustado.');
+        break;
+      }
+
+      case 'mood-checkin': {
+        setMood(d.mood);
+        const y = window.scrollY;
+        renderBienestar();
+        window.scrollTo(0, y);
+        toast('Momo lo guardó. Gracias por contarme.');
+        break;
+      }
+
+      case 'breath-open':
+        openBreathing(Number(d.minutes) || 3, d.pattern || 'calma', d.mode || 'breathe');
+        break;
+
+      case 'breath-start':
+        startBreath();
+        break;
+
+      case 'breath-pause':
+        pauseBreath();
+        break;
+
+      case 'breath-stop':
+        stopBreath(true, true);
+        go('#/bienestar');
+        toast('Pausa guardada para cuando quieras.');
+        break;
+
+      case 'breath-pattern':
+        if (!breathState || breathState.running) break;
+        breathState.pattern = d.pattern || 'calma';
+        breathState.phaseIndex = 0;
+        breathState.phaseLeft = 0;
+        breathState.remaining = breathState.minutes * 60;
+        breathState.done = false;
+        renderBreathing();
+        break;
+
+      case 'breath-minutes':
+        if (!breathState || breathState.running) break;
+        breathState.minutes = [1, 3, 5].indexOf(Number(d.minutes)) >= 0 ? Number(d.minutes) : 3;
+        breathState.phaseIndex = 0;
+        breathState.phaseLeft = 0;
+        breathState.remaining = breathState.minutes * 60;
+        breathState.done = false;
+        renderBreathing();
+        break;
+
+      case 'breath-back':
+        stopBreath(true, true);
+        go('#/bienestar');
+        break;
+
       case 'back':
         if (history.length > 1) history.back();
         else go('#/hoy');
@@ -2387,7 +2932,10 @@
         saveStore();
         closeSheet();
         toast('Nota guardada.');
+        const y = window.scrollY;
         if (location.hash.indexOf('#/diario') === 0) renderJournal();
+        else if (location.hash.indexOf('#/bienestar') === 0 && location.hash.indexOf('#/bienestar/respirar') !== 0) renderBienestar();
+        window.scrollTo(0, y);
         break;
       }
       case 'delete-journal':
@@ -2598,6 +3146,12 @@
     document.body.classList.remove('in-onboarding');
     app.classList.remove('is-onboarding');
 
+    if (hash.indexOf('#/bienestar/respirar') !== 0 && breathState) {
+      stopBreath(true, true);
+      document.body.classList.remove('in-breath');
+      app.classList.remove('is-breath');
+    }
+
     if (hash.indexOf('#/onboarding') === 0) {
       renderOnboarding();
       return;
@@ -2606,6 +3160,9 @@
       location.hash = '#/onboarding';
       return;
     }
+
+    if (hash.indexOf('#/bienestar/respirar') === 0) { renderBreathing(); return; }
+    if (hash.indexOf('#/bienestar') === 0) { renderBienestar(); return; }
 
     if ((m = hash.match(/^#\/sesion\/([A-Za-z0-9_-]+)\/(\d{4}-\d{2}-\d{2})$/))) {
       renderSession(m[1], m[2]);

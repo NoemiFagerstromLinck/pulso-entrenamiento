@@ -1,6 +1,6 @@
-# Pulso — Mi entrenamiento
+# Pulso — Entrenamiento y bienestar
 
-App web instalable (PWA) para seguir el plan de entrenamiento en casa de 8 semanas. Funciona sin internet una vez cargada y guarda todo en el propio dispositivo.
+App web instalable (PWA) con **Momo**, una chinchilla que te acompaña: plan de entrenamiento en casa, hidratación, respiración, pausas y diario. Funciona sin internet una vez cargada y guarda todo en el propio dispositivo.
 
 **En vivo:** <https://noemifagerstromlinck.github.io/pulso-entrenamiento/>
 
@@ -10,6 +10,8 @@ App web instalable (PWA) para seguir el plan de entrenamiento en casa de 8 seman
 
 ## Qué incluye
 
+- **Momo**, la mascota: te recibe, celebra, se duerme cuando toca descansar y te acompaña en las pausas.
+- **Bienestar**: hidratación con meta diaria, respiración guiada, pausas de un minuto, check-in de ánimo y diario.
 - **Plan personalizado**: cuestionario de 12 pasos (objetivo, experiencia, días, tiempo, equipo, prioridades, molestias y cardio) que arma la rutina y la progresión.
 - **Calendario semanal** con las sesiones de fuerza, cardio, recuperación y descanso.
 - **Acceso a la rutina de ayer** en la portada, pensado para quienes entrenan después de medianoche (a las 00:xx se marca con la hora).
@@ -49,6 +51,21 @@ El generador elige el split (full-body o tren superior/inferior), los ejercicios
 Puedes **ajustarlo** desde **Plan → Ajustar** o **Ajustes → Mi plan**. También puedes **volver al plan original** de la etapa 1 sin perder tus registros.
 
 > Es una guía general de ejercicio, no una evaluación médica ni una prescripción individual.
+
+---
+
+## Bienestar con Momo
+
+La pestaña **Bienestar** está pensada para los días en que el cuerpo pide otra cosa:
+
+- **Hidratación**: meta diaria de agua (2.000 ml por defecto, ajustable en Ajustes), botones de +250 ml y −250 ml, vasos, historial de 7 días y Momo que se pone feliz al llegar.
+- **Respiración guiada**: patrones Calma 4-4, Caja 4-4-4-4 y 4-7-8, con sesiones de 1, 3 o 5 minutos, círculo que crece y se achica, y un chime suave al terminar.
+- **Pausa de 1 minuto**: un micro-descanso para soltar los hombros, mirar lejos y respirar.
+- **Check-in de ánimo**: cinco caritas, historial de la semana y un mensaje de Momo. No hay respuestas incorrectas.
+- **Diario**: las notas siguen ahí, ahora dentro del espacio de bienestar.
+- **Recordatorios suaves**: la app no manda push; te recuerda con la tarjeta de Momo cuando la abres. Para avisos constantes, el calendario de entrenamiento sigue siendo la vía.
+
+> Momo es un acompañamiento amable, **no terapia ni un servicio de salud mental**. Si estás pasando por un momento difícil, habla con alguien de confianza o con un profesional. Si necesitas ayuda urgente, contacta a tu servicio de emergencia local.
 
 ### Base de las recomendaciones
 
@@ -128,9 +145,9 @@ mi-entrenamiento/
 │  ├─ data.js               # plan original de 8 semanas
 │  ├─ library.js            # biblioteca de ejercicios con demos
 │  ├─ planner.js            # generador del plan personalizado
-│  ├─ fonts/                # Clash Display + Satoshi (autoalojadas)
+│  ├─ fonts/                # Fredoka + Nunito (autoalojadas)
 │  └─ img/exercises/        # demos: 2 fases por ejercicio
-├─ icons/                   # íconos PWA generados
+├─ icons/                   # íconos PWA con Momo
 └─ tools/
    ├─ make-icons.cjs        # regenera los PNG del ícono
    ├─ generate-ics.cjs      # regenera el calendario
@@ -160,7 +177,7 @@ node tools/fetch-demos.cjs
 $env:PULSO_START="2026-12-07"; $env:PULSO_TIME="18:30"; node tools/generate-ics.cjs
 ```
 
-Al publicar cambios, sube el número de `CACHE` en `sw.js` (`pulso-v12`, `pulso-v13`…) para que los dispositivos tomen la versión nueva.
+Al publicar cambios, sube el número de `CACHE` en `sw.js` (`pulso-v15`, `pulso-v16`…) para que los dispositivos tomen la versión nueva.
 
 ---
 

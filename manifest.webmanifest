@@ -1,15 +1,15 @@
 {
-  "name": "Pulso — Mi entrenamiento",
+  "name": "Pulso — Entrenamiento y bienestar",
   "short_name": "Pulso",
-  "description": "Rutina de fuerza en casa de 8 semanas: calendario, registro de series, temporizador de descanso, medidas y progreso.",
+  "description": "Rutina de fuerza en casa, hidratación, pausas, respiración y progreso, con Momo.",
   "lang": "es",
   "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
   "orientation": "portrait",
-  "background_color": "#F7EFF2",
-  "theme_color": "#F7EFF2",
+  "background_color": "#FFF8F3",
+  "theme_color": "#FFF8F3",
   "categories": ["health", "fitness", "lifestyle"],
   "icons": [
     {
@@ -39,9 +39,9 @@
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     },
     {
-      "name": "Temporizador",
-      "short_name": "Descanso",
-      "url": "./#/hoy",
+      "name": "Bienestar · agua y calma",
+      "short_name": "Bienestar",
+      "url": "./#/bienestar",
       "icons": [{ "src": "icons/icon-192.png", "sizes": "192x192" }]
     }
   ]

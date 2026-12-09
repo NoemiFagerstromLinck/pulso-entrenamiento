@@ -25,7 +25,7 @@ Envuelve la web en una app Android sin reescribirla. Es la vía típica para una
    - Al menos 2 capturas de teléfono.
    - Descripción corta (80 caracteres) y descripción completa.
    - Política de privacidad: `https://noemifagerstromlinck.github.io/pulso-entrenamiento/privacidad.html` (ya está creada).
-   - Formulario **Data safety**: declarar que no se recopilan ni comparten datos; todo queda local.
+   - Formulario **Data safety**: declarar que no se recopilan ni comparten datos; todo queda local (incluidos agua, ánimo y respiración).
    - Clasificación de contenido y audiencia objetivo (app de fitness para adultos; sin contenido sensible).
    - Declaración de salud: es una guía general de ejercicio, no diagnóstico ni tratamiento.
 7. **Nivel de API objetivo** que exija Google Play en el momento de publicar (se actualiza cada año).
@@ -87,8 +87,8 @@ Con esto podrías tener, sin depender del calendario:
 
 ## Texto sugerido para la ficha
 
-**Nombre:** Pulso — Mi entrenamiento  
-**Descripción corta:** Rutina de fuerza en casa, progreso y recordatorios.  
-**Descripción completa:** Pulso arma un plan de 8 semanas según tus días, tiempo, equipo y foco. Registra series, pesos y medidas, usa el temporizador de descanso y sigue tu progreso. Funciona sin internet y tus datos se quedan en tu teléfono.
+**Nombre:** Pulso — Entrenamiento y bienestar  
+**Descripción corta:** Rutina, hidratación, pausas y bienestar con Momo.  
+**Descripción completa:** Pulso arma un plan de 8 semanas según tus días, tiempo, equipo y foco. Registra series, pesos y medidas, usa el temporizador de descanso y sigue tu progreso. En Bienestar puedes hidratarte, respirar, tomar pausas, registrar tu ánimo y escribir en tu diario junto a Momo. Funciona sin internet y tus datos se quedan en tu teléfono.
 
-**Disclaimer:** Pulso es una guía general de ejercicio, no una evaluación médica. Si tienes dolor o una condición de salud, consulta a un profesional.
+**Disclaimer:** Pulso es una guía general de ejercicio y un acompañamiento de hábitos, no una evaluación médica ni terapia. Si tienes dolor, una condición de salud o estás pasando por un momento difícil, consulta a un profesional. Si necesitas ayuda urgente, contacta a tu servicio de emergencia local.

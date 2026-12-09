@@ -1,5 +1,5 @@
 /* Pulso — service worker: app offline */
-const CACHE = 'pulso-v14';
+const CACHE = 'pulso-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -10,11 +10,11 @@ const ASSETS = [
   './assets/data.js',
   './assets/library.js',
   './assets/planner.js',
-  './assets/fonts/clash-500.woff2',
-  './assets/fonts/clash-600.woff2',
-  './assets/fonts/satoshi-400.woff2',
-  './assets/fonts/satoshi-500.woff2',
-  './assets/fonts/satoshi-700.woff2',
+  './assets/fonts/fredoka-latin.woff2',
+  './assets/fonts/fredoka-latin-ext.woff2',
+  './assets/fonts/nunito-latin.woff2',
+  './assets/fonts/nunito-latin-ext.woff2',
+  './icons/momo-face.svg',
   './icons/icon.svg',
   './icons/icon-192.png',
   './icons/icon-512.png',
