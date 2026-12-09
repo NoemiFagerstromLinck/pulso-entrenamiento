@@ -2084,8 +2084,10 @@
     const step = ONBOARD_STEPS[onboardingStep];
     const pct = Math.round((onboardingStep / (ONBOARD_STEPS.length - 1)) * 100);
     const valid = onboardingValid(step);
+    const backBtn = '<button class="btn btn-line btn-back' + (onboardingStep > 0 ? '' : ' is-ghost') + '" type="button" data-action="ob-back"' +
+      (onboardingStep > 0 ? '' : ' disabled aria-hidden="true" tabindex="-1"') + '>Atrás</button>';
     const footer = '<div class="onboard-actions">' +
-      (onboardingStep > 0 ? '<button class="btn btn-line btn-back" type="button" data-action="ob-back">Atrás</button>' : '') +
+      backBtn +
       '<button class="btn btn-berry" type="button" data-action="' + (step.key === 'review' ? 'ob-finish' : 'ob-next') + '"' + (valid ? '' : ' disabled') + '>' + (step.key === 'review' ? 'Crear mi plan' : step.key === 'welcome' ? 'Empezar' : 'Siguiente') + '</button></div>';
 
     app.innerHTML = '<div class="onboard">' +

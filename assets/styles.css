@@ -1786,7 +1786,7 @@ a.settings-row:hover { background: var(--surface-2); }
 body.in-onboarding .tabbar,
 body.in-onboarding .timer-pill,
 body.in-onboarding .session-bar { display: none; }
-.app.is-onboarding { padding-bottom: 34px; }
+.app.is-onboarding { padding-bottom: 108px; }
 
 .onboard-top {
   display: flex;
@@ -1978,12 +1978,14 @@ body.in-onboarding .session-bar { display: none; }
 .day-opt.is-on { background: var(--berry-ink); border-color: var(--berry-ink); color: #fff; }
 
 .onboard-actions {
-  position: sticky;
-  bottom: 10px;
+  position: fixed;
+  left: 50%;
+  bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%);
+  width: min(440px, calc(100vw - 40px));
   z-index: 5;
   display: flex;
   gap: 8px;
-  margin-top: 22px;
   padding: 9px;
   background: rgba(247, 239, 242, .92);
   border: 1px solid var(--line);
@@ -1993,6 +1995,10 @@ body.in-onboarding .session-bar { display: none; }
 }
 .onboard-actions .btn { flex: 1; }
 .onboard-actions .btn-back { flex: 0 0 auto; min-width: 48px; padding: 0 14px; }
+.onboard-actions .btn-back.is-ghost { visibility: hidden; }
+@media (min-width: 760px) {
+  .onboard-actions { bottom: calc(36px + env(safe-area-inset-bottom, 0px)); }
+}
 .onboard-count { font-size: 11px; color: var(--muted); text-align: center; margin-top: 8px; }
 .onboard-name { width: 100%; }
 .onboard-note { font-size: 11px; line-height: 1.45; color: var(--muted); margin-top: 10px; }
