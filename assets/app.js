@@ -237,6 +237,22 @@
     return null;
   }
 
+  function previousSessionInfo(today) {
+    const yesterday = addDays(today, -1);
+    if (weekFor(yesterday) < 1) return null;
+    const ys = sessionFor(yesterday);
+    if (ys.kind !== 'rest') return { date: yesterday, session: ys, yesterday: true };
+
+    // Si ayer fue descanso, mostramos la última sesión de fuerza.
+    for (let i = 2; i <= 7; i++) {
+      const d = addDays(today, -i);
+      if (weekFor(d) < 1) break;
+      const s = sessionFor(d);
+      if (s.kind === 'strength') return { date: d, session: s, yesterday: false };
+    }
+    return null;
+  }
+
   function completedLogs() {
     return Object.values(store.logs)
       .filter((l) => l && l.completed)
@@ -465,6 +481,7 @@
       '<p class="date-line">' + hello + esc(fmtLong(today)) + '</p>' +
       weekStrip() +
       mainCard +
+      previousSessionRow(today) +
       nudge +
       '<section class="card week-card">' +
       '<div class="ring"><svg width="84" height="84" viewBox="0 0 84 84" aria-hidden="true">' +
@@ -487,6 +504,27 @@
       '<p class="about-note" style="margin-top:26px;text-align:center">Pulso no es una evaluación médica. Si algo duele, detente.</p>';
     setTab('hoy');
     window.scrollTo(0, 0);
+  }
+
+  function previousSessionRow(today) {
+    const info = previousSessionInfo(today);
+    if (!info) return '';
+    const d = info.date;
+    const s = info.session;
+    const dateISO = iso(d);
+    const log = logFor(dateISO, s.id, false);
+    const done = !!(log && log.completed);
+    const now = new Date();
+    const late = info.yesterday && now.getHours() < 4;
+    const timeChip = late ? '<span class="late-chip">' + pad(now.getHours()) + ':' + pad(now.getMinutes()) + '</span>' : '';
+    const label = info.yesterday ? 'Ayer' : 'Última fuerza';
+    const backArrow = I.arrow.replace('<svg', '<svg style="transform:rotate(180deg)"');
+
+    return '<a class="prev-card' + (late ? ' is-late' : '') + '" href="#/sesion/' + s.id + '/' + dateISO + '">' +
+      '<span class="prev-icon">' + backArrow + '</span>' +
+      '<span class="prev-main"><span class="prev-kicker">' + label + ' · ' + DOW_TINY[(d.getDay() + 6) % 7] + ' ' + d.getDate() + timeChip + '</span>' +
+      '<strong>' + esc(s.name) + '</strong><span class="prev-sub">' + esc(s.subtitle) + '</span></span>' +
+      '<span class="prev-go">' + (done ? '<span class="done-pill">' + I.check + 'Hecha</span>' : 'Abrir ' + I.arrow) + '</span></a>';
   }
 
   function logRow(log) {
@@ -555,7 +593,8 @@
       '<p class="about-note" style="text-align:center;margin-top:8px">Crea 6 eventos semanales con aviso 30 min antes.</p>' +
       '</section>' +
 
-      '<section class="section"><div class="section-head"><h2 class="section-title">' + (week === 0 ? 'Primera semana' : 'Esta semana') + '</h2><a class="link-arrow" href="#/progreso/constancia">Constancia ' + I.arrow + '</a></div>' + guide + '</section>' +
+      '<section class="section"><div class="section-head"><h2 class="section-title">' + (week === 0 ? 'Primera semana' : 'Esta semana') + '</h2><a class="link-arrow" href="#/progreso/constancia">Constancia ' + I.arrow + '</a></div>' + guide +
+      '<p class="stage-caption" style="margin:8px 4px 0">Toca cualquier día para abrir su rutina y registrar.</p></section>' +
 
       '<section class="section"><div class="section-head"><h2 class="section-title">Las 8 semanas</h2></div>' + weeks + '</section>' +
 

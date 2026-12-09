@@ -576,6 +576,66 @@ svg { display: block; }
 .quick strong { font-size: 12.5px; font-weight: 700; line-height: 1.2; }
 .quick span { font-size: 10.5px; color: var(--muted); margin-top: -7px; line-height: 1.25; }
 
+/* ---------- Acceso a la rutina de ayer ---------- */
+
+.prev-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 11px 13px;
+  margin-bottom: 12px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--surface);
+  transition: background .18s var(--ease), border-color .18s var(--ease), transform .16s var(--ease);
+}
+.prev-card:hover { background: var(--surface-2); border-color: var(--line-strong); }
+.prev-card:active { transform: scale(.99); }
+.prev-icon {
+  flex: none;
+  width: 34px;
+  height: 34px;
+  border-radius: 11px;
+  background: var(--berry-mist);
+  color: var(--berry-ink);
+  display: grid;
+  place-items: center;
+}
+.prev-icon svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.prev-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 1px; }
+.prev-kicker { display: flex; align-items: center; gap: 6px; font-size: 10px; font-weight: 700; color: var(--muted); }
+.prev-main strong { font-size: 13.5px; font-weight: 700; line-height: 1.2; letter-spacing: -.01em; }
+.prev-sub { font-size: 10.5px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.prev-go {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--berry-ink);
+  white-space: nowrap;
+}
+.prev-go svg { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.prev-go .done-pill { font-size: 9.5px; }
+.late-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: var(--lime);
+  color: var(--ink);
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: .01em;
+  font-variant-numeric: tabular-nums;
+}
+.prev-card.is-late {
+  background: var(--lime-wash);
+  border-color: #DFEDA9;
+}
+.prev-card.is-late .prev-icon { background: var(--lime); color: var(--ink); }
+
 /* ---------- Aviso / banner ---------- */
 
 .banner {

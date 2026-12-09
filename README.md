@@ -11,6 +11,7 @@ App web instalable (PWA) para seguir el plan de entrenamiento en casa de 8 seman
 ## Qué incluye
 
 - **Calendario semanal** con las sesiones de fuerza, cardio, recuperación y descanso.
+- **Acceso a la rutina de ayer** en la portada, pensado para quienes entrenan después de medianoche (a las 00:xx se marca con la hora).
 - **Rutina completa**: series, repeticiones, descanso, indicaciones y etiquetas por ejercicio.
 - **Demos animadas**: cada ejercicio tiene una miniatura en movimiento (inicio/fin) y una ficha "Cómo se hace" a pantalla completa.
 - **Registro serie por serie**: peso en kg, banda de 5/6/7 kg, repeticiones o tiempo, y esfuerzo percibido (1–10).
